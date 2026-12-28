@@ -8,6 +8,7 @@ const ALLOWED_EXT_MAP = {
   'image/png': '.png',
   'image/webp': '.webp',
   'image/svg+xml': '.svg',
+  'image/x-icon': '.ico',
 };
 
 export const uploadMiddleware = multer({
@@ -18,17 +19,19 @@ export const uploadMiddleware = multer({
   },
   fileFilter: (_req, file, cb) => {
     const ext = path.extname(file.originalname).toLowerCase();
-    const okExt = ['.jpg', '.jpeg', '.png', '.webp', '.svg'].includes(ext);
+    const okExt = ['.jpg', '.jpeg', '.png', '.webp', '.svg', '.ico'].includes(ext);
     const okMime = [
       'image/jpeg',
       'image/jpg',
       'image/png',
       'image/webp',
       'image/svg+xml',
+      'image/x-icon',
+      'image/vnd.microsoft.icon',
     ].includes(file.mimetype);
 
     if (!okExt || !okMime) {
-      const err = new Error('Unsupported file format. Allowed formats: JPG, PNG, WEBP, SVG.');
+      const err = new Error('Unsupported file format. Allowed formats: JPG, PNG, WEBP, SVG, ICO.');
       err.status = 400;
       return cb(err);
     }

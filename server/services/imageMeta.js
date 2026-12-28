@@ -78,6 +78,9 @@ export function detectImageMimeFromMagicBytes(buf, fallbackExt = '') {
   ) {
     return 'image/webp';
   }
+  if (buf.length >= 4 && buf[0] === 0x00 && buf[1] === 0x00 && buf[2] === 0x01 && buf[3] === 0x00 && fallbackExt === '.ico') {
+    return 'image/x-icon';
+  }
   if (fallbackExt === '.svg') {
     const snippet = buf.toString('utf8', 0, Math.min(buf.length, 1024)).trim();
     if (snippet.startsWith('<svg') || (snippet.startsWith('<?xml') && snippet.includes('<svg'))) {

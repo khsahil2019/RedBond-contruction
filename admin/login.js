@@ -82,7 +82,34 @@
     }
   }
 
+  async function loadBranding() {
+    try {
+      const res = await fetch('/api/public/site', { cache: 'no-store' });
+      if (!res.ok) return;
+      const data = await res.json();
+      const s = data.settings || {};
+      const imgEl = document.getElementById('auth-brand-img');
+      const markEl = document.getElementById('auth-brand-mark');
+      const titleEl = document.getElementById('auth-brand-title');
+      if (titleEl && s.company_name) titleEl.textContent = `${s.company_name} CMS`;
+      const logoUrl = String(s.logo_image_url || '').trim();
+      if (logoUrl && imgEl && markEl) {
+        const src = /^https?:\/\//i.test(logoUrl) || logoUrl.startsWith('/') ? logoUrl : `/${logoUrl.replace(/^\.\//, '')}`;
+        imgEl.src = src;
+        imgEl.classList.toggle('has-light-pill', s.theme_colors?.logoBgMode === 'light-pill');
+        imgEl.classList.toggle('is-circle', s.theme_colors?.logoShape === 'circle');
+        imgEl.hidden = false;
+        markEl.hidden = true;
+      } else if (markEl && s.logo_text) {
+        markEl.textContent = s.logo_text;
+      }
+    } catch {
+      // Optional branding sync
+    }
+  }
+
   // Support direct ?resetToken=... deep links
+  loadBranding();
   const params = new URLSearchParams(window.location.search);
   const urlToken = (params.get('resetToken') || '').trim();
   if (urlToken) {

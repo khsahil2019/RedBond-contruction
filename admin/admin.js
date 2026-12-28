@@ -234,16 +234,71 @@
   }
 
   function bindImageFieldControls(container, onPicked) {
+    // Inject a 1-click Direct Upload button beside every Media Library picker button
     container.querySelectorAll('[data-pick-image]').forEach((btn) => {
+      const inputId = btn.getAttribute('data-pick-image');
+      const folder = btn.getAttribute('data-folder') || 'general';
+      const inputEl = container.querySelector(`#${CSS.escape(inputId)}`);
+      const previewEl = container.querySelector(`[data-preview-for="${CSS.escape(inputId)}"]`);
+
+      if (!btn.dataset.directUploadWired) {
+        btn.dataset.directUploadWired = '1';
+        const uploadBtn = document.createElement('button');
+        uploadBtn.type = 'button';
+        uploadBtn.className = 'btn btn-primary';
+        uploadBtn.textContent = 'Upload';
+        if (btn.disabled) uploadBtn.disabled = true;
+
+        const fileInput = document.createElement('input');
+        fileInput.type = 'file';
+        fileInput.accept = '.jpg,.jpeg,.png,.webp,.svg,.ico,image/*';
+        fileInput.hidden = true;
+        btn.parentNode.insertBefore(fileInput, btn);
+        btn.parentNode.insertBefore(uploadBtn, btn);
+
+        uploadBtn.addEventListener('click', () => fileInput.click());
+        fileInput.addEventListener('change', async () => {
+          const file = fileInput.files?.[0];
+          if (!file) return;
+          const origLabel = uploadBtn.textContent;
+          uploadBtn.disabled = true;
+          uploadBtn.textContent = 'Uploading...';
+          try {
+            const fd = new FormData();
+            fd.append('folder', folder);
+            fd.append('files', file);
+            const res = await api('/api/admin/media/upload', { method: 'POST', body: fd });
+            const item = res.media?.[0];
+            if (item) {
+              if (inputEl) {
+                inputEl.value = item.url_path;
+                inputEl.dispatchEvent(new Event('input', { bubbles: true }));
+              }
+              if (previewEl) {
+                previewEl.src = toPreviewSrc(item.url_path);
+                previewEl.hidden = false;
+              }
+              toast(`Uploaded "${item.original_name}" to ${folder}.`);
+              if (onPicked) onPicked(item);
+            }
+          } catch (err) {
+            toast(err.message, 'error');
+          } finally {
+            uploadBtn.disabled = false;
+            uploadBtn.textContent = origLabel;
+            fileInput.value = '';
+          }
+        });
+      }
+
       btn.addEventListener('click', () => {
-        const inputId = btn.getAttribute('data-pick-image');
-        const folder = btn.getAttribute('data-folder') || 'general';
-        const inputEl = container.querySelector(`#${CSS.escape(inputId)}`);
-        const previewEl = container.querySelector(`[data-preview-for="${CSS.escape(inputId)}"]`);
         openMediaPicker({
           folder,
           onSelect: (mediaItem) => {
-            if (inputEl) inputEl.value = mediaItem.url_path;
+            if (inputEl) {
+              inputEl.value = mediaItem.url_path;
+              inputEl.dispatchEvent(new Event('input', { bubbles: true }));
+            }
             if (previewEl) {
               previewEl.src = toPreviewSrc(mediaItem.url_path);
               previewEl.hidden = false;
@@ -259,11 +314,33 @@
         const previewEl = container.querySelector(`[data-preview-for="${CSS.escape(inputEl.id)}"]`);
         if (previewEl) {
           const val = inputEl.value.trim();
-          previewEl.src = toPreviewSrc(val);
+          previewEl.src = val ? toPreviewSrc(val) : '';
           previewEl.hidden = !val;
         }
       });
     });
+  }
+
+  function syncAdminBrandFromSettings(settings) {
+    if (!settings) return;
+    const imgEl = document.getElementById('sidebar-brand-img');
+    const markEl = document.getElementById('sidebar-brand-mark');
+    const nameEl = document.getElementById('sidebar-brand-name');
+    if (nameEl && settings.company_name) nameEl.textContent = settings.company_name;
+    const logoUrl = String(settings.logo_image_url || '').trim();
+    const logoShape = settings.theme_colors?.logoShape || 'rounded';
+    if (logoUrl && imgEl && markEl) {
+      imgEl.src = toPreviewSrc(logoUrl);
+      imgEl.classList.toggle('has-light-pill', settings.theme_colors?.logoBgMode === 'light-pill');
+      imgEl.classList.toggle('is-circle', logoShape === 'circle');
+      imgEl.hidden = false;
+      markEl.hidden = true;
+    } else if (imgEl && markEl) {
+      imgEl.hidden = true;
+      imgEl.removeAttribute('src');
+      markEl.hidden = false;
+      if (settings.logo_text) markEl.textContent = settings.logo_text;
+    }
   }
 
   /* ==========================================================================
@@ -286,7 +363,7 @@
               (f) => `<option value="${f}" ${f === (folder === 'all' ? 'general' : folder) ? 'selected' : ''}>${f}</option>`
             ).join('')}
           </select>
-          <input id="mp-upload-files" type="file" accept=".jpg,.jpeg,.png,.webp,.svg,image/*" multiple>
+          <input id="mp-upload-files" type="file" accept=".jpg,.jpeg,.png,.webp,.svg,.ico,image/*" multiple>
           <button type="button" id="mp-upload-btn" class="btn btn-primary btn-sm">Upload</button>
         </div>
       </div>
@@ -2611,8 +2688,71 @@
         </section>
 
         <section class="panel">
-          <div class="panel-header"><h2 class="panel-title">Brand Identity, Logo, Header &amp; Footer</h2></div>
+          <div class="panel-header"><h2 class="panel-title">Brand Identity, Logo Studio, Header &amp; Footer</h2></div>
           <div class="panel-body form-grid">
+            <div class="logo-studio col-span-full">
+              <div style="display:flex;align-items:center;justify-content:space-between;gap:0.75rem;flex-wrap:wrap;">
+                <div>
+                  <strong>Live Header Brand Preview &amp; Easy Logo Upload</strong>
+                  <div class="field-hint">Upload PNG, SVG, JPG, or WEBP directly — automatically saved &amp; synced live to header, footer, and admin portal.</div>
+                </div>
+                <span id="logo-save-state" class="badge badge-neutral">${st.logo_image_url ? 'Custom Logo Active' : 'Using Monogram'}</span>
+              </div>
+
+              <div class="logo-preview-stage" aria-label="Live header logo preview">
+                <div class="logo-preview-lockup">
+                  <img
+                    id="brand-live-img"
+                    class="logo-preview-img ${theme.logoBgMode === 'light-pill' ? 'has-light-pill' : ''} ${theme.logoShape === 'circle' ? 'is-circle' : ''}"
+                    src="${esc(toPreviewSrc(st.logo_image_url))}"
+                    alt="Header logo preview"
+                    ${st.logo_image_url ? '' : 'hidden'}
+                  >
+                  <span id="brand-live-mark" class="logo-preview-mark" ${st.logo_image_url ? 'hidden' : ''}>${esc(st.logo_text || 'R')}</span>
+                  <div id="brand-live-text" ${(theme.logoHideText && st.logo_image_url) ? 'hidden' : ''}>
+                    <div id="brand-live-name" style="font-weight:700;letter-spacing:0.12em;">${esc(st.company_name || 'REDBOND')}</div>
+                    <div style="font-size:0.65rem;letter-spacing:0.15em;text-transform:uppercase;opacity:0.7;">Engineers &amp; Construction</div>
+                  </div>
+                </div>
+                <span style="font-size:0.72rem;color:rgba(244,242,236,0.6);">Dark Obsidian Header Preview</span>
+              </div>
+
+              <div class="field">
+                <label for="st-logo-img">Company Logo URL / Uploaded File</label>
+                <div class="image-field-row">
+                  <input id="st-logo-img" name="logo_image_url" class="input" data-preview-source="true" value="${esc(st.logo_image_url)}" placeholder="Upload or pick a logo (leave empty for monogram)">
+                  <input id="quick-logo-file" type="file" accept=".png,.jpg,.jpeg,.webp,.svg,image/*" hidden>
+                  <button type="button" id="quick-logo-upload-btn" class="btn btn-primary" ${canSave ? '' : 'disabled'}>Upload Logo</button>
+                  <button type="button" id="quick-logo-library-btn" class="btn btn-secondary" ${canSave ? '' : 'disabled'}>Library</button>
+                  <button type="button" id="quick-logo-clear-btn" class="btn btn-danger" ${canSave && st.logo_image_url ? '' : 'disabled'}>Remove Logo</button>
+                </div>
+              </div>
+
+              <div class="form-grid-3" style="margin-top:0.25rem;">
+                <div class="field">
+                  <label for="st-logo-shape">Logo Frame Shape</label>
+                  <select id="st-logo-shape" name="logo_shape" class="select">
+                    <option value="rounded" ${theme.logoShape !== 'circle' && theme.logoShape !== 'square' ? 'selected' : ''}>Soft Rounded</option>
+                    <option value="circle" ${theme.logoShape === 'circle' ? 'selected' : ''}>Circular Emblem (trims square corners)</option>
+                    <option value="square" ${theme.logoShape === 'square' ? 'selected' : ''}>Sharp Square / Wide</option>
+                  </select>
+                </div>
+                <div class="field">
+                  <label for="st-logo-bg-mode">Logo Contrast Backing</label>
+                  <select id="st-logo-bg-mode" name="logo_bg_mode" class="select">
+                    <option value="none" ${theme.logoBgMode !== 'light-pill' ? 'selected' : ''}>Transparent / Native</option>
+                    <option value="light-pill" ${theme.logoBgMode === 'light-pill' ? 'selected' : ''}>Light Badge (for dark-ink logos)</option>
+                  </select>
+                </div>
+                <div class="field" style="justify-content:flex-end;">
+                  <label class="checkbox-row">
+                    <input type="checkbox" id="st-logo-hide-text" name="logo_hide_text" ${theme.logoHideText ? 'checked' : ''}>
+                    <span>Hide adjacent name text</span>
+                  </label>
+                </div>
+              </div>
+            </div>
+
             <div class="field">
               <label for="st-cname">Brand Short Name</label>
               <input id="st-cname" name="company_name" class="input" value="${esc(st.company_name)}">
@@ -2630,18 +2770,11 @@
               <input id="st-tag" name="tagline" class="input" value="${esc(st.tagline)}">
             </div>
             <div class="field col-span-full">
-              <label for="st-logo-img">Custom Logo Image (optional; leaves monogram active if blank)</label>
+              <label for="st-fav">Website Favicon (Browser Tab Icon — ICO, PNG, or SVG)</label>
               <div class="image-field-row">
-                <img class="image-preview-thumb" data-preview-for="st-logo-img" src="${esc(toPreviewSrc(st.logo_image_url))}" ${st.logo_image_url ? '' : 'hidden'} alt="Logo preview">
-                <input id="st-logo-img" name="logo_image_url" class="input" data-preview-source="true" value="${esc(st.logo_image_url)}">
-                <button type="button" class="btn btn-secondary" data-pick-image="st-logo-img" data-folder="branding">Choose / Upload</button>
-              </div>
-            </div>
-            <div class="field col-span-full">
-              <label for="st-fav">Favicon URL</label>
-              <div class="image-field-row">
-                <input id="st-fav" name="favicon_url" class="input" value="${esc(st.favicon_url)}">
-                <button type="button" class="btn btn-secondary" data-pick-image="st-fav" data-folder="branding">Choose</button>
+                <img class="image-preview-thumb is-contain" data-preview-for="st-fav" src="${esc(toPreviewSrc(st.favicon_url))}" ${st.favicon_url ? '' : 'hidden'} alt="Favicon preview">
+                <input id="st-fav" name="favicon_url" class="input" data-preview-source="true" value="${esc(st.favicon_url)}">
+                <button type="button" class="btn btn-secondary" data-pick-image="st-fav" data-folder="branding" ${canSave ? '' : 'disabled'}>Library</button>
               </div>
             </div>
             <div class="field">
@@ -2723,6 +2856,116 @@
 
     bindImageFieldControls(mainEl);
 
+    const logoInput = document.getElementById('st-logo-img');
+    const logoImgPreview = document.getElementById('brand-live-img');
+    const logoMarkPreview = document.getElementById('brand-live-mark');
+    const logoTextPreview = document.getElementById('brand-live-text');
+    const logoNamePreview = document.getElementById('brand-live-name');
+    const logoSaveBadge = document.getElementById('logo-save-state');
+    const logoClearBtn = document.getElementById('quick-logo-clear-btn');
+    const logoBgSel = document.getElementById('st-logo-bg-mode');
+    const logoShapeSel = document.getElementById('st-logo-shape');
+    const logoHideChk = document.getElementById('st-logo-hide-text');
+
+    function updateLogoLivePreview() {
+      const url = logoInput.value.trim();
+      const shortName = document.getElementById('st-cname').value.trim() || 'REDBOND';
+      const mono = document.getElementById('st-ltext').value.trim() || 'R';
+      const pill = logoBgSel.value === 'light-pill';
+      const isCircle = logoShapeSel.value === 'circle';
+      const hideTxt = logoHideChk.checked && Boolean(url);
+
+      if (logoNamePreview) logoNamePreview.textContent = shortName;
+      if (logoMarkPreview) logoMarkPreview.textContent = mono;
+
+      if (url) {
+        logoImgPreview.src = toPreviewSrc(url);
+        logoImgPreview.classList.toggle('has-light-pill', pill);
+        logoImgPreview.classList.toggle('is-circle', isCircle);
+        logoImgPreview.hidden = false;
+        logoMarkPreview.hidden = true;
+        logoSaveBadge.textContent = 'Custom Logo Active';
+        if (canSave) logoClearBtn.disabled = false;
+      } else {
+        logoImgPreview.hidden = true;
+        logoMarkPreview.hidden = false;
+        logoSaveBadge.textContent = 'Using Monogram';
+        logoClearBtn.disabled = true;
+      }
+      logoTextPreview.hidden = hideTxt;
+    }
+
+    async function saveAllSettingsFromForm(customToastMsg) {
+      if (!canSave) return;
+      const form = document.getElementById('settings-form');
+      const fd = new FormData(form);
+      const payload = {
+        ...Object.fromEntries(fd.entries()),
+        whatsapp_enabled: fd.has('whatsapp_enabled'),
+        logo_hide_text: fd.has('logo_hide_text'),
+      };
+      const saved = await api('/api/admin/settings', { method: 'PUT', body: payload });
+      syncAdminBrandFromSettings(saved.settings);
+      toast(customToastMsg || 'Website settings saved and synced live.');
+    }
+
+    ['input', 'change'].forEach((evt) => {
+      logoInput.addEventListener(evt, updateLogoLivePreview);
+      document.getElementById('st-cname').addEventListener(evt, updateLogoLivePreview);
+      document.getElementById('st-ltext').addEventListener(evt, updateLogoLivePreview);
+      logoBgSel.addEventListener(evt, updateLogoLivePreview);
+      logoShapeSel.addEventListener(evt, updateLogoLivePreview);
+      logoHideChk.addEventListener(evt, updateLogoLivePreview);
+    });
+
+    const quickLogoFile = document.getElementById('quick-logo-file');
+    const quickLogoUploadBtn = document.getElementById('quick-logo-upload-btn');
+    quickLogoUploadBtn?.addEventListener('click', () => quickLogoFile.click());
+
+    quickLogoFile?.addEventListener('change', async () => {
+      const file = quickLogoFile.files?.[0];
+      if (!file || !canSave) return;
+      quickLogoUploadBtn.disabled = true;
+      quickLogoUploadBtn.textContent = 'Uploading...';
+      try {
+        const fd = new FormData();
+        fd.append('folder', 'branding');
+        fd.append('alt_text', `${document.getElementById('st-cname').value || 'Company'} Logo`);
+        fd.append('files', file);
+        const res = await api('/api/admin/media/upload', { method: 'POST', body: fd });
+        const item = res.media?.[0];
+        if (item) {
+          logoInput.value = item.url_path;
+          updateLogoLivePreview();
+          await saveAllSettingsFromForm('Logo uploaded and published live on website!');
+        }
+      } catch (err) {
+        toast(err.message, 'error');
+      } finally {
+        quickLogoUploadBtn.disabled = !canSave;
+        quickLogoUploadBtn.textContent = 'Upload Logo';
+        quickLogoFile.value = '';
+      }
+    });
+
+    document.getElementById('quick-logo-library-btn')?.addEventListener('click', () => {
+      openMediaPicker({
+        folder: 'branding',
+        onSelect: async (mediaItem) => {
+          logoInput.value = mediaItem.url_path;
+          updateLogoLivePreview();
+          if (canSave) await saveAllSettingsFromForm('Selected logo published live on website!');
+        },
+      });
+    });
+
+    logoClearBtn?.addEventListener('click', async () => {
+      if (!canSave) return;
+      logoInput.value = '';
+      updateLogoLivePreview();
+      await saveAllSettingsFromForm('Custom logo removed — reverted to monogram badge.');
+    });
+
     document.getElementById('reset-theme-btn').addEventListener('click', () => {
       document.getElementById('st-col-primary').value = '#e05319';
       document.getElementById('st-col-dark').value = '#12161b';
@@ -2731,14 +2974,7 @@
 
     document.getElementById('settings-form').addEventListener('submit', async (e) => {
       e.preventDefault();
-      if (!canSave) return;
-      const fd = new FormData(e.target);
-      const payload = {
-        ...Object.fromEntries(fd.entries()),
-        whatsapp_enabled: fd.has('whatsapp_enabled'),
-      };
-      await api('/api/admin/settings', { method: 'PUT', body: payload });
-      toast('Website settings saved and synced live.');
+      await saveAllSettingsFromForm();
     });
   }
 
@@ -3095,6 +3331,7 @@
       });
 
       const hashView = window.location.hash.replace('#', '').trim();
+      api('/api/admin/settings').then((s) => syncAdminBrandFromSettings(s.settings)).catch(() => {});
       await navigateTo(VIEW_RENDERERS[hashView] ? hashView : 'dashboard');
     } catch {
       window.location.replace('/admin/login');

@@ -726,20 +726,55 @@
     // Brand identity & custom logo
     const logoImg = document.getElementById('brand-logo-img');
     const logoMark = document.getElementById('brand-mark-box');
+    const headerBrandText = document.getElementById('brand-text-wrap');
     const footerLogoImg = document.getElementById('footer-logo-img');
     const footerLogoMark = document.getElementById('footer-logo-mark');
-    if (settings.logo_image_url) {
-      const cleanLogo = safeUrl(settings.logo_image_url, '');
-      if (cleanLogo) {
-        if (logoImg) { logoImg.src = cleanLogo; logoImg.hidden = false; }
-        if (logoMark) logoMark.hidden = true;
-        if (footerLogoImg) { footerLogoImg.src = cleanLogo; footerLogoImg.hidden = false; }
-        if (footerLogoMark) footerLogoMark.hidden = true;
+    const footerBrandText = document.getElementById('footer-brand-text-wrap');
+    const theme = settings.theme_colors || {};
+    const cleanLogo = settings.logo_image_url ? safeUrl(settings.logo_image_url, '') : '';
+    const lightPill = theme.logoBgMode === 'light-pill';
+    const logoShape = theme.logoShape || 'rounded';
+    const hideTextWithLogo = Boolean(theme.logoHideText && cleanLogo);
+
+    if (cleanLogo) {
+      if (logoImg) {
+        logoImg.src = cleanLogo;
+        logoImg.alt = `${settings.company_name || 'REDBOND'} logo`;
+        logoImg.classList.toggle('has-light-pill', lightPill);
+        logoImg.classList.toggle('is-circle', logoShape === 'circle');
+        logoImg.classList.toggle('is-square', logoShape === 'square');
+        logoImg.hidden = false;
       }
+      if (logoMark) logoMark.hidden = true;
+      if (footerLogoImg) {
+        footerLogoImg.src = cleanLogo;
+        footerLogoImg.alt = `${settings.company_name || 'REDBOND'} logo`;
+        footerLogoImg.classList.toggle('has-light-pill', lightPill);
+        footerLogoImg.classList.toggle('is-circle', logoShape === 'circle');
+        footerLogoImg.classList.toggle('is-square', logoShape === 'square');
+        footerLogoImg.hidden = false;
+      }
+      if (footerLogoMark) footerLogoMark.hidden = true;
     } else {
-      if (logoMark && settings.logo_text) logoMark.textContent = settings.logo_text;
-      if (footerLogoMark && settings.logo_text) footerLogoMark.textContent = settings.logo_text;
+      if (logoImg) {
+        logoImg.hidden = true;
+        logoImg.removeAttribute('src');
+      }
+      if (logoMark) {
+        logoMark.hidden = false;
+        if (settings.logo_text) logoMark.textContent = settings.logo_text;
+      }
+      if (footerLogoImg) {
+        footerLogoImg.hidden = true;
+        footerLogoImg.removeAttribute('src');
+      }
+      if (footerLogoMark) {
+        footerLogoMark.hidden = false;
+        if (settings.logo_text) footerLogoMark.textContent = settings.logo_text;
+      }
     }
+    if (headerBrandText) headerBrandText.hidden = hideTextWithLogo;
+    if (footerBrandText) footerBrandText.hidden = hideTextWithLogo;
 
     const cname = document.getElementById('brand-company-name');
     if (cname && settings.company_name) cname.textContent = settings.company_name;
@@ -879,7 +914,6 @@
     }
 
     // Dynamic Theme Colors
-    const theme = settings.theme_colors || {};
     if (theme.primary) document.documentElement.style.setProperty('--primary', theme.primary);
     if (theme.steelDark) document.documentElement.style.setProperty('--steel-900', theme.steelDark);
     if (theme.limestoneBg) document.documentElement.style.setProperty('--bg', theme.limestoneBg);

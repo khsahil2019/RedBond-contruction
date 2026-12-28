@@ -59,6 +59,7 @@
 html {
   scroll-padding-top: calc(var(--header-height) + 1.25rem);
   -webkit-text-size-adjust: 100%;
+  overflow-x: clip;
 }
 
 @media (prefers-reduced-motion: no-preference) {
@@ -433,15 +434,23 @@ textarea {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 1rem;
+  gap: 0.75rem;
   min-block-size: var(--header-height);
+  min-inline-size: 0;
 }
 
 .brand-lockup {
   display: inline-flex;
   align-items: center;
   gap: 0.75rem;
-  flex-shrink: 0;
+  min-inline-size: 0;
+  max-inline-size: 100%;
+}
+
+.brand-text {
+  display: block;
+  line-height: 1;
+  min-inline-size: 0;
 }
 
 .brand-mark {
@@ -458,9 +467,10 @@ textarea {
   color: #f37037;
 }
 
-.brand-text {
+.brand-text-inner {
   display: block;
   line-height: 1;
+  min-inline-size: 0;
 }
 
 .brand-name {
@@ -2426,14 +2436,56 @@ textarea {
 #main-content {
   display: flex;
   flex-direction: column;
+  min-inline-size: 0;
+  max-inline-size: 100%;
+}
+
+#main-content > section {
+  min-inline-size: 0;
+  max-inline-size: 100%;
+  overflow-x: clip;
 }
 
 .brand-logo-img {
-  height: 2.35rem;
-  width: auto;
-  max-width: 8.5rem;
+  block-size: 2.35rem;
+  inline-size: auto;
+  max-inline-size: min(9.5rem, 42vw);
   object-fit: contain;
+  border-radius: var(--radius-sm);
   display: block;
+  flex-shrink: 0;
+}
+
+.brand-logo-img[hidden] {
+  display: none !important;
+}
+
+.brand-logo-img.has-light-pill {
+  background-color: #f6f4ef;
+  padding: 0.25rem 0.55rem;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+}
+
+.brand-logo-img.is-circle {
+  border-radius: 9999px;
+  aspect-ratio: 1 / 1;
+  object-fit: cover;
+  border: 1.5px solid rgba(224, 83, 25, 0.55);
+}
+
+.brand-logo-img.is-square {
+  border-radius: 0;
+}
+
+@media (min-width: 768px) {
+  .brand-logo-img {
+    block-size: 2.75rem;
+    max-inline-size: 12.5rem;
+  }
+}
+
+.brand-text[hidden] {
+  display: none !important;
 }
 
 .section-about .section-copy + .section-copy {

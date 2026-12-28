@@ -403,6 +403,12 @@ textarea {
   display: flex;
   gap: 0.5rem;
   align-items: center;
+  flex-wrap: wrap;
+}
+
+.image-field-row .input {
+  flex: 1 1 14rem;
+  min-width: 0;
 }
 
 .image-preview-thumb {
@@ -413,6 +419,94 @@ textarea {
   border: 1px solid var(--border);
   background: var(--surface-muted);
   flex-shrink: 0;
+}
+
+.image-preview-thumb.is-contain {
+  object-fit: contain;
+  padding: 0.25rem;
+  background: var(--steel-900);
+}
+
+.logo-studio {
+  background: #faf8f3;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  padding: 1rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.9rem;
+}
+
+.logo-preview-stage {
+  background: linear-gradient(120deg, var(--steel-950) 0%, var(--steel-900) 100%);
+  border: 1px solid var(--steel-border);
+  border-radius: var(--radius-sm);
+  padding: 0.85rem 1.1rem;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  flex-wrap: wrap;
+}
+
+.logo-preview-lockup {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.7rem;
+  color: var(--steel-fg);
+}
+
+.logo-preview-img {
+  height: 2.5rem;
+  width: auto;
+  max-width: 11.5rem;
+  object-fit: contain;
+  border-radius: var(--radius-sm);
+  display: block;
+}
+
+.logo-preview-img.has-light-pill {
+  background: #f6f4ef;
+  padding: 0.25rem 0.55rem;
+}
+
+.logo-preview-img.is-circle,
+.sidebar-brand-img.is-circle,
+.auth-brand-img.is-circle {
+  border-radius: 9999px;
+  aspect-ratio: 1 / 1;
+  object-fit: cover;
+  border: 1.5px solid rgba(224, 83, 25, 0.65);
+}
+
+.logo-preview-mark {
+  width: 2.35rem;
+  height: 2.35rem;
+  border: 1.5px solid var(--copper);
+  background: rgba(224, 83, 25, 0.14);
+  color: #f37037;
+  font-family: var(--font-display);
+  font-size: 1.2rem;
+  font-weight: 700;
+  display: grid;
+  place-items: center;
+}
+
+.sidebar-brand-img,
+.auth-brand-img {
+  height: 2.25rem;
+  width: auto;
+  max-width: 7rem;
+  object-fit: contain;
+  border-radius: var(--radius-sm);
+  display: block;
+  flex-shrink: 0;
+}
+
+.sidebar-brand-img.has-light-pill,
+.auth-brand-img.has-light-pill {
+  background: #f6f4ef;
+  padding: 0.2rem 0.4rem;
 }
 
 /* ==========================================================================
@@ -1392,7 +1486,17 @@ dialog::backdrop {
   }
 
   .admin-topbar {
-    padding: 0 1rem;
+    height: auto;
+    min-height: 3.5rem;
+    padding: 0.55rem 0.85rem;
+  }
+
+  .topbar-kicker {
+    display: none;
+  }
+
+  .topbar-title {
+    font-size: 1.2rem;
   }
 
   .form-grid,

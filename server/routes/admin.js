@@ -1563,14 +1563,19 @@ router.put('/settings', requireRole('super_admin'), async (req, res, next) => {
   try {
     const b = req.body || {};
     const social = {
-      linkedin: sanitizeUrl(b.social_links?.linkedin || b.linkedin, ''),
-      instagram: sanitizeUrl(b.social_links?.instagram || b.instagram, ''),
-      facebook: sanitizeUrl(b.social_links?.facebook || b.facebook, ''),
+      linkedin: sanitizeUrl(b.linkedin ?? b.social_links?.linkedin, ''),
+      instagram: sanitizeUrl(b.instagram ?? b.social_links?.instagram, ''),
+      facebook: sanitizeUrl(b.facebook ?? b.social_links?.facebook, ''),
     };
     const theme = {
-      primary: sanitizeHexColor(b.theme_colors?.primary || b.theme_primary, '#e05319'),
-      steelDark: sanitizeHexColor(b.theme_colors?.steelDark || b.theme_steel_dark, '#12161b'),
-      limestoneBg: sanitizeHexColor(b.theme_colors?.limestoneBg || b.theme_limestone_bg, '#f6f4ef'),
+      primary: sanitizeHexColor(b.theme_primary ?? b.theme_colors?.primary, '#e05319'),
+      steelDark: sanitizeHexColor(b.theme_steel_dark ?? b.theme_colors?.steelDark, '#12161b'),
+      limestoneBg: sanitizeHexColor(b.theme_limestone_bg ?? b.theme_colors?.limestoneBg, '#f6f4ef'),
+      logoBgMode: (b.logo_bg_mode ?? b.theme_colors?.logoBgMode) === 'light-pill' ? 'light-pill' : 'none',
+      logoShape: ['circle', 'square'].includes(b.logo_shape ?? b.theme_colors?.logoShape)
+        ? (b.logo_shape ?? b.theme_colors?.logoShape)
+        : 'rounded',
+      logoHideText: cleanBool(b.logo_hide_text ?? b.theme_colors?.logoHideText, false),
     };
 
     const emailVal = cleanStr(b.email, 160).toLowerCase();
