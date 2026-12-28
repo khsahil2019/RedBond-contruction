@@ -1,0 +1,7 @@
+node_modules/
+.env
+assets/uploads/*
+!assets/uploads/.gitkeep
+logs/
+*.log
+.DS_Store
