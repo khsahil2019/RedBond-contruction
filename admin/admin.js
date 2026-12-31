@@ -266,7 +266,7 @@
           try {
             const fd = new FormData();
             fd.append('folder', folder);
-            fd.append('files', file);
+            fd.append('files[]', file);
             const res = await api('/api/admin/media/upload', { method: 'POST', body: fd });
             const item = res.media?.[0];
             if (item) {
@@ -466,7 +466,7 @@
         const fd = new FormData();
         const targetFolder = document.getElementById('mp-upload-folder').value;
         fd.append('folder', targetFolder);
-        for (const f of filesInput.files) fd.append('files', f);
+        for (const f of filesInput.files) fd.append('files[]', f);
         const res = await api('/api/admin/media/upload', { method: 'POST', body: fd });
         toast(`Uploaded ${res.media.length} file(s).`);
         filesInput.value = '';
@@ -2361,7 +2361,7 @@
         const fd = new FormData();
         fd.append('folder', document.getElementById('ml-upload-folder').value);
         fd.append('alt_text', document.getElementById('ml-upload-alt').value.trim());
-        for (const f of filesEl.files) fd.append('files', f);
+        for (const f of filesEl.files) fd.append('files[]', f);
         const res = await api('/api/admin/media/upload', { method: 'POST', body: fd });
         toast(`Uploaded ${res.media.length} media file(s).`);
         state.mediaQuery.page = 1;
@@ -2931,7 +2931,7 @@
         const fd = new FormData();
         fd.append('folder', 'branding');
         fd.append('alt_text', `${document.getElementById('st-cname').value || 'Company'} Logo`);
-        fd.append('files', file);
+        fd.append('files[]', file);
         const res = await api('/api/admin/media/upload', { method: 'POST', body: fd });
         const item = res.media?.[0];
         if (item) {

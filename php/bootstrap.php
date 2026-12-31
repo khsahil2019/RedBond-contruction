@@ -1,0 +1,134 @@
+<?php
+/**
+ * REDBOND CMS Core Bootstrap (PHP 8.x)
+ */
+
+declare(strict_types=1);
+
+define('REDBOND_ROOT', dirname(__DIR__));
+
+function app_config(): array
+{
+    static $cfg = null;
+    if ($cfg !== null) {
+        return $cfg;
+    }
+    $cfgPath = REDBOND_ROOT . '/config.php';
+    if (!file_exists($cfgPath)) {
+        $cfgPath = REDBOND_ROOT . '/config.example.php';
+    }
+    $cfg = require $cfgPath;
+    return $cfg;
+}
+
+function start_app_session(): void
+{
+    if (session_status() === PHP_SESSION_ACTIVE) {
+        return;
+    }
+    $cfg = app_config();
+    $isHttps = !empty($cfg['cookie_secure'])
+        || (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off')
+        || (($_SERVER['HTTP_X_FORWARDED_PROTO'] ?? '') === 'https');
+
+    $sessionDir = REDBOND_ROOT . '/storage/sessions';
+    if (!is_dir($sessionDir)) {
+        @mkdir($sessionDir, 0775, true);
+    }
+    if (is_dir($sessionDir) && is_writable($sessionDir)) {
+        session_save_path($sessionDir);
+    }
+
+    session_name((string) ($cfg['session_name'] ?? 'REDBOND_SID'));
+    session_set_cookie_params([
+        'lifetime' => (int) ($cfg['session_lifetime_seconds'] ?? 28800),
+        'path' => '/',
+        'domain' => '',
+        'secure' => $isHttps,
+        'httponly' => true,
+        'samesite' => 'Lax',
+    ]);
+    session_start();
+}
+
+function send_security_headers(bool $isHtml = false): void
+{
+    header('X-Content-Type-Options: nosniff');
+    header('X-Frame-Options: SAMEORIGIN');
+    header('Referrer-Policy: strict-origin-when-cross-origin');
+    if ($isHtml) {
+        header(
+            "Content-Security-Policy: default-src 'self'; "
+            . "script-src 'self'; "
+            . "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; "
+            . "font-src 'self' https://fonts.gstatic.com; "
+            . "img-src 'self' data: blob: https://maps.gstatic.com https://*.googleapis.com; "
+            . "frame-src 'self' https://maps.google.com https://www.google.com; "
+            . "connect-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self';"
+        );
+    }
+}
+
+function json_response(array $payload, int $status = 200): never
+{
+    http_response_code($status);
+    header('Content-Type: application/json; charset=utf-8');
+    header('Cache-Control: no-store, no-cache, must-revalidate');
+    echo json_encode($payload, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+    exit;
+}
+
+function json_error(string $message, int $status = 400): never
+{
+    json_response(['error' => $message], $status);
+}
+
+function read_json_body(): array
+{
+    $raw = file_get_contents('php://input');
+    if ($raw === false || trim($raw) === '') {
+        return is_array($_POST) ? $_POST : [];
+    }
+    $decoded = json_decode($raw, true);
+    if (is_array($decoded)) {
+        return $decoded;
+    }
+    return is_array($_POST) ? $_POST : [];
+}
+
+function request_method(): string
+{
+    return strtoupper((string) ($_SERVER['REQUEST_METHOD'] ?? 'GET'));
+}
+
+function normalize_row_types(?array $row, array $boolCols = [], array $intCols = [], array $jsonCols = []): ?array
+{
+    if ($row === null) {
+        return null;
+    }
+    foreach ($boolCols as $col) {
+        if (array_key_exists($col, $row)) {
+            $row[$col] = ((int) $row[$col]) === 1 || $row[$col] === true || $row[$col] === 't' || $row[$col] === 'true';
+        }
+    }
+    foreach ($intCols as $col) {
+        if (array_key_exists($col, $row) && $row[$col] !== null) {
+            $row[$col] = (int) $row[$col];
+        }
+    }
+    foreach ($jsonCols as $col) {
+        if (array_key_exists($col, $row) && is_string($row[$col])) {
+            $decoded = json_decode($row[$col], true);
+            $row[$col] = is_array($decoded) ? $decoded : [];
+        }
+    }
+    return $row;
+}
+
+function normalize_rows(array $rows, array $boolCols = [], array $intCols = [], array $jsonCols = []): array
+{
+    return array_map(
+        static fn ($r) => normalize_row_types($r, $boolCols, $intCols, $jsonCols),
+        $rows
+    );
+}

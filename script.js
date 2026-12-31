@@ -1153,17 +1153,26 @@
       const teamGrid = document.getElementById('team-grid');
       if (teamGrid) {
         teamGrid.innerHTML = team
-          .map(
-            (m) => `
+          .map((m) => {
+            const basePhoto = safeUrl(m.photo_url);
+            const ver = m.updated_at ? Date.parse(m.updated_at) : 0;
+            const photoSrc = ver ? `${basePhoto}${basePhoto.includes('?') ? '&' : '?'}v=${ver}` : basePhoto;
+            const roleText = m.role_title || 'Team Member';
+            const qualHtml =
+              m.qualification && m.qualification !== roleText
+                ? `<p class="team-qualification">${esc(m.qualification)}</p>`
+                : '';
+            return `
           <article class="team-card reveal">
-            <img src="${esc(safeUrl(m.photo_url))}" alt="${esc(m.name)}" loading="lazy" class="team-portrait">
+            <img src="${esc(photoSrc)}" alt="${esc(m.name)}" loading="lazy" class="team-portrait">
             <div class="team-info">
-              <p class="team-role">${esc(m.qualification || m.role_title)}</p>
+              <p class="team-role">${esc(roleText)}</p>
               <h3 class="team-name">${esc(m.name)}</h3>
+              ${qualHtml}
               <p class="team-bio">${esc(m.bio)}</p>
             </div>
-          </article>`
-          )
+          </article>`;
+          })
           .join('');
       }
     }
@@ -1314,11 +1323,10 @@
               <blockquote class="testimonial-quote">“${esc(t.review_text)}”</blockquote>
             </div>
             <div class="testimonial-author">
-              ${
-                t.photo_url
-                  ? `<img src="${esc(safeUrl(t.photo_url))}" alt="${esc(t.customer_name)}" class="testimonial-avatar" loading="lazy">`
-                  : `<span class="testimonial-avatar-initials" aria-hidden="true">${initials}</span>`
-              }
+              ${t.photo_url
+            ? `<img src="${esc(safeUrl(t.photo_url))}" alt="${esc(t.customer_name)}" class="testimonial-avatar" loading="lazy">`
+            : `<span class="testimonial-avatar-initials" aria-hidden="true">${initials}</span>`
+          }
               <div>
                 <h3 class="testimonial-name">${esc(t.customer_name)}</h3>
                 ${meta ? `<p class="testimonial-meta">${esc(meta)}</p>` : ''}
@@ -1362,7 +1370,7 @@
           path: window.location.pathname || '/',
           referrer: document.referrer || '',
         }),
-      }).catch(() => {});
+      }).catch(() => { });
     } catch {
       // Ignore storage / analytics errors
     }

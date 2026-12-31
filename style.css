@@ -1750,8 +1750,16 @@ textarea {
   color: var(--fg);
 }
 
+.team-qualification {
+  margin-block-start: 0.4rem;
+  font-size: 0.78rem;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  color: var(--steel-800);
+}
+
 .team-bio {
-  margin-block-start: 0.85rem;
+  margin-block-start: 0.75rem;
   font-size: 0.88rem;
   line-height: 1.7;
   color: var(--muted-fg);

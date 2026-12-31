@@ -1,4 +1,12 @@
-<!DOCTYPE html>
+<?php
+require_once dirname(__DIR__) . '/php/auth.php';
+
+send_security_headers(true);
+if (current_admin()) {
+    header('Location: /admin', true, 302);
+    exit;
+}
+?><!DOCTYPE html>
 <html lang="en">
 <head>
   <meta charset="utf-8">
@@ -95,7 +103,7 @@
             required
             placeholder="admin@redbondengineers.local"
           >
-          <span class="field-hint">Generates a 1-hour secure reset token (saved in local server logs/dev-reset-links.log when SMTP is not configured).</span>
+          <span class="field-hint">Generates a 1-hour secure reset token (saved in local logs/dev-reset-links.log when SMTP is not configured).</span>
         </div>
 
         <button type="submit" id="forgot-submit-btn" class="btn btn-primary btn-lg">
@@ -169,7 +177,7 @@
       </form>
 
       <div class="auth-footer">
-        <span>Role-protected CMS &middot; Session Auth</span>
+        <span>Role-protected CMS &middot; PHP Session Auth</span>
         <a href="/">View Public Website &rarr;</a>
       </div>
     </section>

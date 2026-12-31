@@ -1,4 +1,12 @@
-<!DOCTYPE html>
+<?php
+require_once dirname(__DIR__) . '/php/auth.php';
+
+send_security_headers(true);
+if (!current_admin()) {
+    header('Location: /admin/login', true, 302);
+    exit;
+}
+?><!DOCTYPE html>
 <html lang="en">
 <head>
   <meta charset="utf-8">
@@ -93,7 +101,7 @@
       </nav>
 
       <div class="sidebar-footer">
-        REDBOND CMS &middot; PostgreSQL
+        REDBOND CMS &middot; PHP &amp; <?php echo db_driver() === 'mysql' ? 'MySQL' : 'SQLite'; ?>
       </div>
     </aside>
 
