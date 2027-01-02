@@ -39,12 +39,16 @@
     'testimonials',
     'team',
     'branding',
+    'documents',
   ];
+
+  const DEFAULT_PROFILE_PDF_URL = 'assets/downloads/redbond-company-profile.pdf';
 
   const state = {
     user: null,
     csrfToken: '',
     currentView: 'dashboard',
+    pendingFocusId: '',
     enquiriesQuery: { q: '', status: 'all', service: 'all', dateFrom: '', dateTo: '', page: 1 },
     mediaQuery: { folder: 'all', q: '', page: 1 },
     logsQuery: { action: 'all', q: '', page: 1 },
@@ -172,7 +176,7 @@
     });
 
     if (res.status === 401) {
-      window.location.replace('/admin/login');
+      redirectToLogin();
       throw new Error('Session expired. Redirecting to login.');
     }
 
@@ -295,6 +299,7 @@
       btn.addEventListener('click', () => {
         openMediaPicker({
           folder,
+          mediaKind: 'images',
           onSelect: (mediaItem) => {
             if (inputEl) {
               inputEl.value = mediaItem.url_path;
@@ -356,15 +361,28 @@
      Reusable Media Picker Dialog (Browse + Live Upload)
      ========================================================================== */
 
-  async function openMediaPicker({ folder = 'all', onSelect }) {
+  async function openMediaPicker({ folder = 'all', mediaKind = 'all', onSelect }) {
     let activeFolder = folder || 'all';
     let searchQ = '';
+    const acceptAttr =
+      mediaKind === 'pdf'
+        ? '.pdf,application/pdf'
+        : mediaKind === 'images'
+          ? '.jpg,.jpeg,.png,.webp,.svg,.ico,image/*'
+          : '.jpg,.jpeg,.png,.webp,.svg,.ico,.pdf,image/*,application/pdf';
+    const uploadTitle = mediaKind === 'pdf' ? 'Upload new PDF document directly' : 'Upload new image directly';
+    const uploadHint =
+      mediaKind === 'pdf'
+        ? 'PDF documents &middot; up to 25 MB'
+        : mediaKind === 'images'
+          ? 'JPG, PNG, WEBP, SVG &middot; up to 5 MB each'
+          : 'Images (5 MB max) or PDF documents (25 MB max)';
 
     mediaPickerBody.innerHTML = `
       <div class="upload-dropzone">
         <div>
-          <strong>Upload new image directly</strong>
-          <div class="field-hint">JPG, PNG, WEBP, SVG &middot; up to 5 MB each</div>
+          <strong>${uploadTitle}</strong>
+          <div class="field-hint">${uploadHint}</div>
         </div>
         <div class="page-toolbar-actions">
           <select id="mp-upload-folder" class="select" style="width:auto;min-height:2rem;">
@@ -372,7 +390,7 @@
               (f) => `<option value="${f}" ${f === (folder === 'all' ? 'general' : folder) ? 'selected' : ''}>${f}</option>`
             ).join('')}
           </select>
-          <input id="mp-upload-files" type="file" accept=".jpg,.jpeg,.png,.webp,.svg,.ico,image/*" multiple>
+          <input id="mp-upload-files" type="file" accept="${acceptAttr}" multiple>
           <button type="button" id="mp-upload-btn" class="btn btn-primary btn-sm">Upload</button>
         </div>
       </div>
@@ -406,7 +424,7 @@
     const searchInput = document.getElementById('mp-search-input');
 
     async function loadPickerGrid() {
-      gridEl.innerHTML = '<div class="empty-state col-span-full">Loading images...</div>';
+      gridEl.innerHTML = `<div class="empty-state col-span-full">Loading ${mediaKind === 'pdf' ? 'PDF documents' : 'assets'}...</div>`;
       try {
         const params = new URLSearchParams({
           folder: activeFolder,
@@ -414,30 +432,38 @@
           limit: '48',
           page: '1',
         });
+        if (mediaKind === 'pdf' || mediaKind === 'images') {
+          params.set('type', mediaKind);
+        }
         const data = await api(`/api/admin/media?${params.toString()}`);
         if (!data.media.length) {
           gridEl.innerHTML =
-            '<div class="empty-state col-span-full">No images match this filter. Try switching folder to "all" or upload a new image above.</div>';
+            `<div class="empty-state col-span-full">No matching ${mediaKind === 'pdf' ? 'PDF documents' : 'media assets'} found. Try switching folder to "all" or upload a new file above.</div>`;
           return;
         }
         gridEl.innerHTML = data.media
-          .map(
-            (m) => `
+          .map((m) => {
+            const isPdf = m.mime_type === 'application/pdf' || String(m.url_path || '').toLowerCase().endsWith('.pdf');
+            const previewHtml = isPdf
+              ? `<div class="media-card-doc"><span class="media-card-doc-tag">PDF</span><span>Brochure / Document</span></div>`
+              : `<img class="media-card-img" src="${esc(toPreviewSrc(m.url_path))}" alt="${esc(m.alt_text || m.original_name)}" loading="lazy">`;
+            return `
             <article class="media-card">
               <div class="media-card-img-wrap">
-                <img class="media-card-img" src="${esc(toPreviewSrc(m.url_path))}" alt="${esc(m.alt_text || m.original_name)}" loading="lazy">
+                ${previewHtml}
                 <span class="media-card-folder">${esc(m.folder)}</span>
               </div>
               <div class="media-card-body">
                 <div class="media-card-name" title="${esc(m.original_name)}">${esc(m.original_name)}</div>
                 <div class="media-card-meta">${m.width ? `${m.width}×${m.height} · ` : ''}${formatBytes(m.file_size_bytes)}</div>
                 <div class="media-card-actions">
-                  <button type="button" class="btn btn-primary btn-sm" data-select-media="${m.id}">Select Image</button>
+                  ${isPdf ? `<a class="btn btn-secondary btn-sm" href="${esc(toPreviewSrc(m.url_path))}" target="_blank" rel="noopener noreferrer">Open</a>` : ''}
+                  <button type="button" class="btn btn-primary btn-sm" data-select-media="${m.id}">${isPdf ? 'Select PDF' : 'Select Image'}</button>
                 </div>
               </div>
             </article>
-          `
-          )
+          `;
+          })
           .join('');
 
         gridEl.querySelectorAll('[data-select-media]').forEach((btn) => {
@@ -561,11 +587,11 @@
           <div class="panel-body">
             <div class="quick-actions-grid" style="margin-bottom:1.1rem;">
               <button type="button" class="btn btn-primary" data-jump="projects">+ Manage Projects</button>
+              <button type="button" class="btn btn-secondary" data-jump="team">+ Team Members</button>
               <button type="button" class="btn btn-secondary" data-jump="services">+ Manage Services</button>
               <button type="button" class="btn btn-secondary" data-jump="homepage">Edit Hero &amp; Sections</button>
-              <button type="button" class="btn btn-secondary" data-jump="media">Upload Media Assets</button>
+              <button type="button" class="btn btn-secondary" data-jump="settings" data-jump-focus="profile-pdf-studio">Upload Profile PDF</button>
               <button type="button" class="btn btn-secondary" data-jump="enquiries">Review Enquiries</button>
-              <button type="button" class="btn btn-secondary" data-jump="settings">Contact &amp; Settings</button>
             </div>
             <div style="display:flex;flex-wrap:wrap;gap:0.45rem;">
               <span class="badge badge-copper">New: ${esc(s.enquiryBreakdown.new_count)}</span>
@@ -648,7 +674,11 @@
     `;
 
     mainEl.querySelectorAll('[data-jump]').forEach((btn) => {
-      btn.addEventListener('click', () => navigateTo(btn.getAttribute('data-jump')));
+      btn.addEventListener('click', () =>
+        navigateTo(btn.getAttribute('data-jump'), {
+          focusTarget: btn.getAttribute('data-jump-focus') || '',
+        })
+      );
     });
   }
 
@@ -2355,15 +2385,15 @@
     mainEl.innerHTML = `
       <form id="media-upload-form" class="upload-dropzone">
         <div>
-          <strong>Upload Images (Multi-File Supported)</strong>
-          <div class="field-hint">Allowed formats: JPG, PNG, WEBP, SVG (sanitized). Max 5 MB per file, 12 files per batch.</div>
+          <strong>Upload Images &amp; PDF Documents (Multi-File Supported)</strong>
+          <div class="field-hint">Images: JPG, PNG, WEBP, SVG (max 5 MB) &middot; Documents: PDF (max 25 MB) &middot; Up to 12 files per batch.</div>
         </div>
         <div class="page-toolbar-actions">
           <select id="ml-upload-folder" name="folder" class="select" style="width:auto;">
             ${MEDIA_FOLDERS.map((f) => `<option value="${f}">${f}</option>`).join('')}
           </select>
-          <input id="ml-upload-alt" name="alt_text" class="input" style="width:12rem;" placeholder="Optional alt text">
-          <input id="ml-upload-files" name="files" type="file" accept=".jpg,.jpeg,.png,.webp,.svg,image/*" multiple required>
+          <input id="ml-upload-alt" name="alt_text" class="input" style="width:12rem;" placeholder="Optional title / alt text">
+          <input id="ml-upload-files" name="files" type="file" accept=".jpg,.jpeg,.png,.webp,.svg,.ico,.pdf,image/*,application/pdf" multiple required>
           <button type="submit" id="ml-upload-btn" class="btn btn-primary">Upload Files</button>
         </div>
       </form>
@@ -2390,25 +2420,30 @@
         ${
           data.media.length
             ? data.media
-                .map(
-                  (m) => `
+                .map((m) => {
+                  const isPdf = m.mime_type === 'application/pdf' || String(m.url_path || '').toLowerCase().endsWith('.pdf');
+                  const thumbMarkup = isPdf
+                    ? `<div class="media-card-doc"><span class="media-card-doc-tag">PDF</span><span>Brochure / Document</span></div>`
+                    : `<img class="media-card-img" src="${esc(toPreviewSrc(m.url_path))}" alt="${esc(m.alt_text || m.original_name)}" loading="lazy">`;
+                  return `
                 <article class="media-card">
                   <div class="media-card-img-wrap">
-                    <img class="media-card-img" src="${esc(toPreviewSrc(m.url_path))}" alt="${esc(m.alt_text || m.original_name)}" loading="lazy">
+                    ${thumbMarkup}
                     <span class="media-card-folder">${esc(m.folder)}</span>
                   </div>
                   <div class="media-card-body">
                     <div class="media-card-name" title="${esc(m.original_name)}">${esc(m.original_name)}</div>
                     <div class="media-card-meta">${m.width ? `${m.width}×${m.height}px · ` : ''}${formatBytes(m.file_size_bytes)}</div>
-                    <div class="field-hint truncate-2">${esc(m.alt_text || 'No alt text')}</div>
+                    <div class="field-hint truncate-2">${esc(m.alt_text || 'No description')}</div>
                     <div class="media-card-actions">
+                      ${isPdf ? `<a class="btn btn-secondary btn-sm" href="${esc(toPreviewSrc(m.url_path))}" target="_blank" rel="noopener noreferrer">Open</a>` : ''}
                       <button type="button" class="btn btn-secondary btn-sm" data-copy-url="${esc(m.url_path)}">Copy Path</button>
                       <button type="button" class="btn btn-secondary btn-sm" data-edit-media="${m.id}">Edit</button>
                       <button type="button" class="btn btn-danger btn-sm" data-del-media="${m.id}">Delete</button>
                     </div>
                   </div>
-                </article>`
-                )
+                </article>`;
+                })
                 .join('')
             : '<div class="empty-state col-span-full">No media files match this filter.</div>'
         }
@@ -2864,9 +2899,40 @@
               <label for="st-hcta-url">Header CTA Link</label>
               <input id="st-hcta-url" name="header_cta_url" class="input" value="${esc(st.header_cta_url)}">
             </div>
-            <div class="field col-span-full">
-              <label for="st-pdf">Company Profile PDF Path / URL</label>
-              <input id="st-pdf" name="company_profile_pdf_url" class="input" value="${esc(st.company_profile_pdf_url)}">
+            <div id="profile-pdf-studio" class="logo-studio col-span-full">
+              <div style="display:flex;align-items:center;justify-content:space-between;gap:0.75rem;flex-wrap:wrap;">
+                <div>
+                  <strong>Company Profile PDF Brochure Upload &amp; Live Sync</strong>
+                  <div class="field-hint">Upload your Company Profile PDF (up to 25 MB) — immediately updates the Header, Hero Spec Card, Mobile Drawer, and Footer download buttons.</div>
+                </div>
+                <span id="pdf-save-state" class="badge ${(st.company_profile_pdf_url || '') !== DEFAULT_PROFILE_PDF_URL ? 'badge-success' : 'badge-neutral'}">
+                  ${(st.company_profile_pdf_url || '') !== DEFAULT_PROFILE_PDF_URL ? 'Custom PDF Active' : 'Default Brochure Active'}
+                </span>
+              </div>
+
+              <div class="pdf-stage">
+                <div class="pdf-doc-pill">
+                  <span class="pdf-doc-badge">PDF</span>
+                  <div>
+                    <div id="pdf-live-name" style="font-weight:700;">${esc((st.company_profile_pdf_url || DEFAULT_PROFILE_PDF_URL).split('/').pop())}</div>
+                    <div id="pdf-live-path" class="field-hint" style="color:rgba(244,242,236,0.7);">${esc(st.company_profile_pdf_url || DEFAULT_PROFILE_PDF_URL)}</div>
+                  </div>
+                </div>
+                <div style="display:flex;gap:0.5rem;flex-wrap:wrap;">
+                  <a id="pdf-open-link" href="${esc(toPreviewSrc(st.company_profile_pdf_url || DEFAULT_PROFILE_PDF_URL))}" target="_blank" rel="noopener noreferrer" class="btn btn-secondary btn-sm">Open / Preview PDF</a>
+                </div>
+              </div>
+
+              <div class="field">
+                <label for="st-pdf">Active Company Profile PDF Path / URL</label>
+                <div class="image-field-row">
+                  <input id="st-pdf" name="company_profile_pdf_url" class="input" value="${esc(st.company_profile_pdf_url || DEFAULT_PROFILE_PDF_URL)}">
+                  <input id="quick-pdf-file" type="file" accept=".pdf,application/pdf" hidden>
+                  <button type="button" id="quick-pdf-upload-btn" class="btn btn-primary" ${canSave ? '' : 'disabled'}>Upload Profile PDF</button>
+                  <button type="button" id="quick-pdf-library-btn" class="btn btn-secondary" ${canSave ? '' : 'disabled'}>Library</button>
+                  <button type="button" id="quick-pdf-reset-btn" class="btn btn-secondary" ${canSave ? '' : 'disabled'}>Use Default PDF</button>
+                </div>
+              </div>
             </div>
             <div class="field col-span-full">
               <label for="st-ftag">Footer Company Summary</label>
@@ -3064,6 +3130,76 @@
       logoInput.value = '';
       updateLogoLivePreview();
       await saveAllSettingsFromForm('Custom logo removed — reverted to monogram badge.');
+    });
+
+    const pdfInput = document.getElementById('st-pdf');
+    const pdfLiveName = document.getElementById('pdf-live-name');
+    const pdfLivePath = document.getElementById('pdf-live-path');
+    const pdfSaveState = document.getElementById('pdf-save-state');
+    const pdfOpenLink = document.getElementById('pdf-open-link');
+    const quickPdfFile = document.getElementById('quick-pdf-file');
+    const quickPdfUploadBtn = document.getElementById('quick-pdf-upload-btn');
+
+    function updatePdfLivePreview() {
+      if (!pdfInput) return;
+      const val = pdfInput.value.trim() || DEFAULT_PROFILE_PDF_URL;
+      const cleanName = val.split('?')[0].split('/').pop() || 'redbond-company-profile.pdf';
+      const isCustom = val !== DEFAULT_PROFILE_PDF_URL;
+      if (pdfLiveName) pdfLiveName.textContent = cleanName;
+      if (pdfLivePath) pdfLivePath.textContent = val;
+      if (pdfOpenLink) pdfOpenLink.href = toPreviewSrc(val);
+      if (pdfSaveState) {
+        pdfSaveState.textContent = isCustom ? 'Custom PDF Active' : 'Default Brochure Active';
+        pdfSaveState.className = `badge ${isCustom ? 'badge-success' : 'badge-neutral'}`;
+      }
+    }
+
+    pdfInput?.addEventListener('input', updatePdfLivePreview);
+    quickPdfUploadBtn?.addEventListener('click', () => quickPdfFile?.click());
+    quickPdfFile?.addEventListener('change', async () => {
+      const file = quickPdfFile.files?.[0];
+      if (!file || !canSave) return;
+      quickPdfUploadBtn.disabled = true;
+      quickPdfUploadBtn.textContent = 'Uploading PDF...';
+      try {
+        const fd = new FormData();
+        fd.append('folder', 'documents');
+        fd.append('alt_text', `${document.getElementById('st-cname')?.value || 'REDBOND'} Company Profile PDF`);
+        fd.append('files[]', file);
+        const res = await api('/api/admin/media/upload', { method: 'POST', body: fd });
+        const item = res.media?.[0];
+        if (item && pdfInput) {
+          pdfInput.value = item.url_path;
+          updatePdfLivePreview();
+          await saveAllSettingsFromForm('Company Profile PDF uploaded and published live on website!');
+        }
+      } catch (err) {
+        toast(err.message, 'error');
+      } finally {
+        quickPdfUploadBtn.disabled = !canSave;
+        quickPdfUploadBtn.textContent = 'Upload Profile PDF';
+        quickPdfFile.value = '';
+      }
+    });
+
+    document.getElementById('quick-pdf-library-btn')?.addEventListener('click', () => {
+      openMediaPicker({
+        folder: 'documents',
+        mediaKind: 'pdf',
+        onSelect: async (mediaItem) => {
+          if (!pdfInput) return;
+          pdfInput.value = mediaItem.url_path;
+          updatePdfLivePreview();
+          if (canSave) await saveAllSettingsFromForm('Selected Company Profile PDF published live on website!');
+        },
+      });
+    });
+
+    document.getElementById('quick-pdf-reset-btn')?.addEventListener('click', async () => {
+      if (!canSave || !pdfInput) return;
+      pdfInput.value = DEFAULT_PROFILE_PDF_URL;
+      updatePdfLivePreview();
+      await saveAllSettingsFromForm('Restored default REDBOND Company Profile PDF.');
     });
 
     document.getElementById('reset-theme-btn').addEventListener('click', () => {
@@ -3338,14 +3474,59 @@
     menuToggleBtn.setAttribute('aria-expanded', 'true');
   }
 
-  async function navigateTo(view) {
-    if (!VIEW_RENDERERS[view]) view = 'dashboard';
-    state.currentView = view;
-    window.location.hash = view;
-    pageTitleEl.textContent = VIEW_TITLES[view] || 'Admin Dashboard';
+  function redirectToLogin() {
+    const curPath = `${window.location.pathname || '/admin'}`.replace(/\/+$/, '');
+    const loginUrl =
+      curPath && curPath !== '/admin' && curPath !== '/admin/dashboard' && /^\/admin\/[a-z0-9-]+$/i.test(curPath)
+        ? `/admin/login?redirect=${encodeURIComponent(curPath)}`
+        : '/admin/login';
+    window.location.replace(loginUrl);
+  }
 
-    document.querySelectorAll('.nav-item[data-view]').forEach((btn) => {
-      btn.setAttribute('aria-current', btn.getAttribute('data-view') === view ? 'page' : 'false');
+  function resolveRouteFromLocation() {
+    const pathMatch = String(window.location.pathname || '').match(/^\/admin(?:\/([a-z0-9-]+))?\/?$/i);
+    if (pathMatch && pathMatch[1]) {
+      return pathMatch[1].toLowerCase();
+    }
+    const hashView = String(window.location.hash || '').replace(/^#/, '').trim().toLowerCase();
+    if (hashView) return hashView;
+    return 'dashboard';
+  }
+
+  async function navigateTo(requestedView, { historyMode = 'push', focusTarget = '' } = {}) {
+    let view = String(requestedView || 'dashboard').toLowerCase();
+    let correctedRoute = false;
+
+    if (!VIEW_RENDERERS[view]) {
+      toast(`Unknown admin route "/admin/${view}" — opened Dashboard.`, 'error');
+      view = 'dashboard';
+      correctedRoute = true;
+    } else if (view === 'users' && state.user?.roleSlug !== 'super_admin') {
+      toast('Super Admin role is required for Admin Users.', 'error');
+      view = 'dashboard';
+      correctedRoute = true;
+    }
+
+    state.currentView = view;
+    state.pendingFocusId = focusTarget || '';
+    const title = VIEW_TITLES[view] || 'Admin Dashboard';
+    pageTitleEl.textContent = title;
+    document.title = `${title} | REDBOND Engineers & Construction`;
+
+    const targetPath = `/admin/${view}`;
+    const currentNormalizedPath = String(window.location.pathname || '').replace(/\/+$/, '');
+    if (correctedRoute || historyMode === 'replace') {
+      if (currentNormalizedPath !== targetPath || window.location.hash) {
+        window.history.replaceState({ view }, '', targetPath);
+      }
+    } else if (historyMode === 'push') {
+      if (currentNormalizedPath !== targetPath || window.location.hash) {
+        window.history.pushState({ view }, '', targetPath);
+      }
+    }
+
+    document.querySelectorAll('.nav-item[data-view]').forEach((el) => {
+      el.setAttribute('aria-current', el.getAttribute('data-view') === view ? 'page' : 'false');
     });
 
     closeSidebarDrawer();
@@ -3353,7 +3534,15 @@
 
     try {
       await VIEW_RENDERERS[view]();
+      if (state.pendingFocusId) {
+        const focusEl = document.getElementById(state.pendingFocusId);
+        state.pendingFocusId = '';
+        focusEl?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      } else {
+        window.scrollTo({ top: 0, behavior: 'instant' });
+      }
     } catch (err) {
+      state.pendingFocusId = '';
       mainEl.innerHTML = `<div class="alert alert-error">${esc(err.message)}</div>`;
       toast(err.message, 'error');
     }
@@ -3364,7 +3553,7 @@
       const res = await fetch('/api/auth/me', { credentials: 'same-origin' });
       const data = await res.json();
       if (!data.authenticated || !data.user) {
-        window.location.replace('/admin/login');
+        redirectToLogin();
         return;
       }
       state.user = data.user;
@@ -3376,8 +3565,30 @@
         document.getElementById('nav-users-btn').hidden = true;
       }
 
-      document.querySelectorAll('.nav-item[data-view]').forEach((btn) => {
-        btn.addEventListener('click', () => navigateTo(btn.getAttribute('data-view')));
+      document.getElementById('sidebar-brand-link')?.addEventListener('click', (e) => {
+        if (!e.metaKey && !e.ctrlKey && !e.shiftKey && !e.altKey && e.button === 0) {
+          e.preventDefault();
+          navigateTo('dashboard');
+        }
+      });
+
+      document.querySelectorAll('.nav-item[data-view]').forEach((el) => {
+        el.addEventListener('click', (e) => {
+          if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return;
+          e.preventDefault();
+          navigateTo(el.getAttribute('data-view'));
+        });
+      });
+
+      window.addEventListener('popstate', () => {
+        navigateTo(resolveRouteFromLocation(), { historyMode: 'none' });
+      });
+
+      window.addEventListener('hashchange', () => {
+        const hashView = String(window.location.hash || '').replace(/^#/, '').trim().toLowerCase();
+        if (hashView) {
+          navigateTo(hashView, { historyMode: 'replace' });
+        }
       });
 
       menuToggleBtn.addEventListener('click', openSidebarDrawer);
@@ -3431,11 +3642,10 @@
         }
       });
 
-      const hashView = window.location.hash.replace('#', '').trim();
       api('/api/admin/settings').then((s) => syncAdminBrandFromSettings(s.settings)).catch(() => {});
-      await navigateTo(VIEW_RENDERERS[hashView] ? hashView : 'dashboard');
+      await navigateTo(resolveRouteFromLocation(), { historyMode: 'replace' });
     } catch {
-      window.location.replace('/admin/login');
+      redirectToLogin();
     }
   }
 

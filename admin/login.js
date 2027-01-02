@@ -68,6 +68,16 @@
     switchView('login');
   });
 
+  const params = new URLSearchParams(window.location.search);
+
+  function safeAdminRedirect(raw) {
+    const clean = String(raw || '').trim().replace(/\/+$/, '');
+    if (/^\/admin(\/[a-z0-9-]+)?$/i.test(clean) && !/^\/admin\/login$/i.test(clean)) {
+      return clean === '/admin' ? '/admin/dashboard' : clean;
+    }
+    return '/admin/dashboard';
+  }
+
   // Redirect if already authenticated
   async function checkExistingSession() {
     try {
@@ -75,7 +85,7 @@
       if (!res.ok) return;
       const data = await res.json();
       if (data.authenticated) {
-        window.location.replace('/admin');
+        window.location.replace(safeAdminRedirect(params.get('redirect')));
       }
     } catch {
       // Ignore network check error
@@ -110,7 +120,6 @@
 
   // Support direct ?resetToken=... deep links
   loadBranding();
-  const params = new URLSearchParams(window.location.search);
   const urlToken = (params.get('resetToken') || '').trim();
   if (urlToken) {
     resetTokenInput.value = urlToken;
@@ -147,7 +156,7 @@
         showAlert('error', data.error || 'Authentication failed. Check your credentials.');
         return;
       }
-      window.location.replace('/admin');
+      window.location.replace(safeAdminRedirect(params.get('redirect')));
     } catch {
       showAlert('error', 'Unable to reach authentication server. Please verify the backend is running.');
     } finally {

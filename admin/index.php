@@ -3,7 +3,17 @@ require_once dirname(__DIR__) . '/php/auth.php';
 
 send_security_headers(true);
 if (!current_admin()) {
-    header('Location: /admin/login', true, 302);
+    $reqPath = (string) parse_url((string) ($_SERVER['REQUEST_URI'] ?? '/admin'), PHP_URL_PATH);
+    $cleanPath = rtrim($reqPath, '/');
+    $target = (
+        $cleanPath !== ''
+        && $cleanPath !== '/admin'
+        && $cleanPath !== '/admin/login'
+        && preg_match('#^/admin/[a-z0-9-]+$#i', $cleanPath)
+    )
+        ? '/admin/login?redirect=' . rawurlencode($cleanPath)
+        : '/admin/login';
+    header('Location: ' . $target, true, 302);
     exit;
 }
 $favicon = current_site_favicon();
@@ -26,7 +36,7 @@ $favicon = current_site_favicon();
     <!-- Fixed / Drawer Sidebar Navigation (13 Items) -->
     <aside id="admin-sidebar" class="admin-sidebar" aria-label="Admin Navigation">
       <div class="sidebar-header">
-        <a href="/admin" class="sidebar-brand">
+        <a href="/admin/dashboard" class="sidebar-brand" id="sidebar-brand-link">
           <img id="sidebar-brand-img" class="sidebar-brand-img" src="" alt="Company logo" hidden>
           <span class="sidebar-mark" id="sidebar-brand-mark" aria-hidden="true">R</span>
           <span id="sidebar-brand-text">
@@ -40,65 +50,65 @@ $favicon = current_site_favicon();
       </div>
 
       <nav class="sidebar-nav">
-        <button type="button" class="nav-item" data-view="dashboard" aria-current="page">
+        <a href="/admin/dashboard" class="nav-item" data-view="dashboard" aria-current="page">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="3" y="3" width="7" height="9"/><rect x="14" y="3" width="7" height="5"/><rect x="14" y="12" width="7" height="9"/><rect x="3" y="16" width="7" height="5"/></svg>
           <span>Dashboard</span>
-        </button>
+        </a>
 
         <div class="sidebar-section-label">Site Content</div>
-        <button type="button" class="nav-item" data-view="homepage">
+        <a href="/admin/homepage" class="nav-item" data-view="homepage">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M3 10.5 12 3l9 7.5V21h-6v-6H9v6H3z"/></svg>
           <span>Homepage</span>
-        </button>
-        <button type="button" class="nav-item" data-view="about">
+        </a>
+        <a href="/admin/about" class="nav-item" data-view="about">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 20c0-4 3.6-7 8-7s8 3 8 7"/></svg>
           <span>About Us</span>
-        </button>
-        <button type="button" class="nav-item" data-view="team">
+        </a>
+        <a href="/admin/team" class="nav-item" data-view="team">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
           <span>Team Members</span>
-        </button>
-        <button type="button" class="nav-item" data-view="services">
+        </a>
+        <a href="/admin/services" class="nav-item" data-view="services">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 2 2 7l10 5 10-5-10-5z"/><path d="m2 17 10 5 10-5"/><path d="m2 12 10 5 10-5"/></svg>
           <span>Services</span>
-        </button>
-        <button type="button" class="nav-item" data-view="projects">
+        </a>
+        <a href="/admin/projects" class="nav-item" data-view="projects">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M3 21h18"/><path d="M5 21V7l7-4 7 4v14"/><path d="M9 9h6v4H9z"/></svg>
           <span>Projects</span>
-        </button>
-        <button type="button" class="nav-item" data-view="testimonials">
+        </a>
+        <a href="/admin/testimonials" class="nav-item" data-view="testimonials">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
           <span>Testimonials</span>
-        </button>
+        </a>
 
         <div class="sidebar-section-label">CRM &amp; Assets</div>
-        <button type="button" class="nav-item" data-view="enquiries">
+        <a href="/admin/enquiries" class="nav-item" data-view="enquiries">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3 7 9 6 9-6"/></svg>
           <span>Enquiries</span>
           <span id="sidebar-new-enquiries-badge" class="nav-item-badge" hidden>0</span>
-        </button>
-        <button type="button" class="nav-item" data-view="media">
+        </a>
+        <a href="/admin/media" class="nav-item" data-view="media">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="m21 15-5-5L5 21"/></svg>
           <span>Media Library</span>
-        </button>
-        <button type="button" class="nav-item" data-view="navigation">
+        </a>
+        <a href="/admin/navigation" class="nav-item" data-view="navigation">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h10"/></svg>
           <span>Navigation</span>
-        </button>
+        </a>
 
         <div class="sidebar-section-label">System</div>
-        <button type="button" class="nav-item" data-view="settings">
+        <a href="/admin/settings" class="nav-item" data-view="settings">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
           <span>Website Settings</span>
-        </button>
-        <button type="button" class="nav-item" data-view="users" id="nav-users-btn">
+        </a>
+        <a href="/admin/users" class="nav-item" data-view="users" id="nav-users-btn">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
           <span>Admin Users</span>
-        </button>
-        <button type="button" class="nav-item" data-view="logs">
+        </a>
+        <a href="/admin/logs" class="nav-item" data-view="logs">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/><path d="M16 13H8M16 17H8M10 9H8"/></svg>
           <span>Activity Logs</span>
-        </button>
+        </a>
         <button type="button" class="nav-item nav-item-logout" id="nav-logout-btn">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg>
           <span>Logout</span>

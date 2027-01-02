@@ -21,7 +21,7 @@ $resource = $segments[0] ?? '';
 $param = $segments[1] ?? null;
 
 $ALLOWED_FOLDERS = [
-    'general', 'hero', 'about', 'services', 'projects', 'testimonials', 'team', 'branding',
+    'general', 'hero', 'about', 'services', 'projects', 'testimonials', 'team', 'branding', 'documents',
 ];
 
 function csv_safe_cell(mixed $val): string
@@ -1017,6 +1017,7 @@ if ($resource === 'enquiries') {
 if ($resource === 'media') {
     if ($param === null && $method === 'GET') {
         $folder = clean_str($_GET['folder'] ?? '', 60);
+        $mediaType = clean_str($_GET['type'] ?? '', 20);
         $search = clean_str($_GET['q'] ?? '', 120);
         $page = clean_int($_GET['page'] ?? 1, 1, 1, 10000);
         $limit = clean_int($_GET['limit'] ?? 24, 24, 1, 100);
@@ -1027,6 +1028,11 @@ if ($resource === 'media') {
         if ($folder !== '' && $folder !== 'all') {
             $clauses[] = 'folder = ?';
             $vals[] = $folder;
+        }
+        if ($mediaType === 'pdf') {
+            $clauses[] = "mime_type = 'application/pdf'";
+        } elseif ($mediaType === 'images') {
+            $clauses[] = "mime_type != 'application/pdf'";
         }
         if ($search !== '') {
             $like = '%' . strtolower($search) . '%';
@@ -1094,7 +1100,7 @@ if ($resource === 'media') {
         }
 
         $ids = implode(',', array_map(static fn ($m) => (string) $m['id'], $savedItems));
-        log_activity($admin['id'], $admin['email'], 'CREATE', 'media_library', $ids, 'Uploaded ' . count($savedItems) . " image(s) to folder \"{$folder}\"", get_client_ip());
+        log_activity($admin['id'], $admin['email'], 'CREATE', 'media_library', $ids, 'Uploaded ' . count($savedItems) . " file(s) to folder \"{$folder}\"", get_client_ip());
         json_response(['ok' => true, 'media' => $savedItems], 201);
     }
 

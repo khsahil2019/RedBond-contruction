@@ -6,16 +6,18 @@ DirectoryIndex index.html index.php
 
   # Block direct HTTP access to internal server logic, DB schemas, storage & config
   RewriteRule ^(php|database|storage|logs)(/|$) - [F,L,NC]
-  RewriteRule ^(config(\.example)?\.php|router\.php|HOSTING-GUIDE\.md)$ - [F,L,NC]
+  RewriteRule ^(config(\.example)?\.php|router\.php|\.htaccess|\.user\.ini|HOSTING-GUIDE\.md)$ - [F,L,NC]
 
   # Route root /favicon.ico to REDBOND emblem favicon
   RewriteRule ^favicon\.ico$ assets/favicon.ico [L]
 
-  # Clean Admin Routes
-  RewriteRule ^admin/?$ admin/index.php [L]
-  RewriteRule ^admin/login/?$ admin/login.php [L]
-  RewriteRule ^admin/login\.html$ admin/login [R=302,L]
-  RewriteRule ^admin/index\.html$ admin [R=302,L]
+  # Clean Admin Routes (/admin, /admin/login, /admin/dashboard, /admin/team, /admin/settings, etc.)
+  RewriteRule ^admin/login/?$ admin/login.php [L,QSA]
+  RewriteRule ^admin/login\.html$ /admin/login [R=302,L]
+  RewriteRule ^admin/index\.html$ /admin [R=302,L]
+  RewriteCond %{REQUEST_FILENAME} !-f
+  RewriteCond %{REQUEST_FILENAME} !-d
+  RewriteRule ^admin(?:/([a-z0-9-]+))?/?$ admin/index.php [L,QSA]
 
   # Clean API Routes
   RewriteRule ^api/auth/(.+)$ api/auth.php?action=$1 [QSA,L]

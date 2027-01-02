@@ -824,10 +824,27 @@
       if (mCtaLink) mCtaLink.href = ctaUrl;
     }
     if (settings.company_profile_pdf_url) {
-      const pdfUrl = safeUrl(settings.company_profile_pdf_url, 'assets/downloads/redbond-company-profile.pdf');
+      const basePdfUrl = safeUrl(settings.company_profile_pdf_url, 'assets/downloads/redbond-company-profile.pdf');
+      const isExternalPdf = /^https?:\/\//i.test(basePdfUrl);
+      const stamp = settings.updated_at ? Date.parse(settings.updated_at) : 0;
+      const pdfHref = !isExternalPdf && stamp
+        ? `${basePdfUrl}${basePdfUrl.includes('?') ? '&' : '?'}v=${stamp}`
+        : basePdfUrl;
+      const rawName = basePdfUrl.split('?')[0].split('/').pop() || 'REDBOND-Company-Profile.pdf';
+      const downloadName = rawName.toLowerCase().endsWith('.pdf') ? rawName : 'REDBOND-Company-Profile.pdf';
       ['header-pdf-link', 'mobile-pdf-link', 'spec-pdf-link', 'footer-pdf-link'].forEach((id) => {
         const el = document.getElementById(id);
-        if (el) el.href = pdfUrl;
+        if (!el) return;
+        el.href = pdfHref;
+        if (isExternalPdf) {
+          el.removeAttribute('download');
+          el.target = '_blank';
+          el.rel = 'noopener noreferrer';
+        } else {
+          el.setAttribute('download', downloadName);
+          el.removeAttribute('target');
+          el.removeAttribute('rel');
+        }
       });
     }
 

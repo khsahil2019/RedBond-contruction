@@ -34,6 +34,9 @@ function detect_image_mime_from_bytes(string $bytes, string $origExt = ''): ?str
     if ($origExt === '.ico' && $b[0] === 0x00 && $b[1] === 0x00 && $b[2] === 0x01 && $b[3] === 0x00) {
         return 'image/x-icon';
     }
+    if ($origExt === '.pdf' && strlen($bytes) >= 5 && substr($bytes, 0, 5) === '%PDF-') {
+        return 'application/pdf';
+    }
     if ($origExt === '.svg') {
         $head = trim(substr($bytes, 0, 1024));
         if (str_starts_with($head, '<svg') || (str_starts_with($head, '<?xml') && str_contains($head, '<svg'))) {
@@ -54,6 +57,9 @@ function sanitize_svg_content(string $svg): string
 
 function read_image_dimensions(string $filePath, string $mime): array
 {
+    if ($mime === 'application/pdf') {
+        return ['width' => null, 'height' => null];
+    }
     if ($mime === 'image/svg+xml') {
         $head = (string) @file_get_contents($filePath, false, null, 0, 4096);
         if (preg_match('/viewBox\s*=\s*["\'][\d.\s-]+?([\d.]+)\s+([\d.]+)["\']/i', $head, $m)) {
@@ -100,23 +106,32 @@ function process_and_store_uploaded_file(array $file): array
 {
     $errCode = (int) ($file['error'] ?? UPLOAD_ERR_NO_FILE);
     if ($errCode === UPLOAD_ERR_INI_SIZE || $errCode === UPLOAD_ERR_FORM_SIZE) {
-        json_error('Uploaded file exceeds the 5 MB size limit.', 400);
+        $phpCap = ini_get('upload_max_filesize') ?: 'server limit';
+        json_error("Uploaded file exceeds the server upload limit ({$phpCap}).", 400);
     }
     if ($errCode !== UPLOAD_ERR_OK || !is_uploaded_file((string) ($file['tmp_name'] ?? ''))) {
         json_error('File upload failed.', 400);
     }
-    if (((int) ($file['size'] ?? 0)) > 5 * 1024 * 1024) {
-        json_error('Uploaded file exceeds the 5 MB size limit.', 400);
+
+    $origName = (string) ($file['name'] ?? 'file');
+    $origExt = strtolower('.' . pathinfo($origName, PATHINFO_EXTENSION));
+    $allowedExts = ['.jpg', '.jpeg', '.png', '.webp', '.svg', '.ico', '.pdf'];
+    if (!in_array($origExt, $allowedExts, true)) {
+        json_error('Unsupported file format. Allowed formats: JPG, PNG, WEBP, SVG, ICO, PDF.', 400);
     }
 
-    $origName = (string) ($file['name'] ?? 'image');
-    $origExt = strtolower('.' . pathinfo($origName, PATHINFO_EXTENSION));
-    $allowedExts = ['.jpg', '.jpeg', '.png', '.webp', '.svg', '.ico'];
-    if (!in_array($origExt, $allowedExts, true)) {
-        json_error('Unsupported file format. Allowed formats: JPG, PNG, WEBP, SVG, ICO.', 400);
+    $maxBytes = $origExt === '.pdf' ? (25 * 1024 * 1024) : (5 * 1024 * 1024);
+    if (((int) ($file['size'] ?? 0)) > $maxBytes) {
+        $capLabel = $origExt === '.pdf' ? '25 MB' : '5 MB';
+        json_error("Uploaded file exceeds the {$capLabel} size limit.", 400);
     }
 
     $bytes = (string) file_get_contents((string) $file['tmp_name']);
+    if (strlen($bytes) > $maxBytes) {
+        $capLabel = $origExt === '.pdf' ? '25 MB' : '5 MB';
+        json_error("Uploaded file exceeds the {$capLabel} size limit.", 400);
+    }
+
     $detectedMime = detect_image_mime_from_bytes($bytes, $origExt);
     $extMap = [
         'image/jpeg' => '.jpg',
@@ -124,10 +139,11 @@ function process_and_store_uploaded_file(array $file): array
         'image/webp' => '.webp',
         'image/svg+xml' => '.svg',
         'image/x-icon' => '.ico',
+        'application/pdf' => '.pdf',
     ];
 
     if ($detectedMime === null || !isset($extMap[$detectedMime])) {
-        json_error('Invalid or corrupted image file "' . clean_str($origName, 80) . '".', 400);
+        json_error('Invalid or corrupted upload file "' . clean_str($origName, 80) . '".', 400);
     }
 
     if ($detectedMime === 'image/svg+xml') {

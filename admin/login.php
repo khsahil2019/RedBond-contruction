@@ -3,7 +3,16 @@ require_once dirname(__DIR__) . '/php/auth.php';
 
 send_security_headers(true);
 if (current_admin()) {
-    header('Location: /admin', true, 302);
+    $rawNext = (string) ($_GET['redirect'] ?? '');
+    $cleanNext = rtrim((string) parse_url($rawNext, PHP_URL_PATH), '/');
+    $safeNext = (
+        $cleanNext !== ''
+        && $cleanNext !== '/admin/login'
+        && preg_match('#^/admin(?:/[a-z0-9-]+)?$#i', $cleanNext)
+    )
+        ? $cleanNext
+        : '/admin/dashboard';
+    header('Location: ' . $safeNext, true, 302);
     exit;
 }
 $favicon = current_site_favicon();

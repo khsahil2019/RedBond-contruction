@@ -12,7 +12,7 @@ $uriPath = '/' . ltrim($uriPath, '/');
 // Block direct HTTP access to internal folders and sensitive config files
 if (
     preg_match('#^/(php|database|storage|logs)(/|$)#i', $uriPath)
-    || preg_match('#^/(config(\.example)?\.php|router\.php|\.htaccess|HOSTING-GUIDE\.md)#i', $uriPath)
+    || preg_match('#^/(config(\.example)?\.php|router\.php|\.htaccess|\.user\.ini|HOSTING-GUIDE\.md)#i', $uriPath)
 ) {
     http_response_code(403);
     header('Content-Type: text/plain; charset=utf-8');
@@ -20,14 +20,20 @@ if (
     exit;
 }
 
-// Clean Admin routes
-if ($uriPath === '/admin' || $uriPath === '/admin/' || $uriPath === '/admin/index.php' || $uriPath === '/admin/index.html') {
-    require __DIR__ . '/admin/index.php';
+// Clean Admin routes (supports /admin, /admin/dashboard, /admin/team, /admin/settings, etc.)
+if ($uriPath === '/admin/login' || $uriPath === '/admin/login/' || $uriPath === '/admin/login.php' || $uriPath === '/admin/login.html') {
+    require __DIR__ . '/admin/login.php';
     exit;
 }
 
-if ($uriPath === '/admin/login' || $uriPath === '/admin/login/' || $uriPath === '/admin/login.php' || $uriPath === '/admin/login.html') {
-    require __DIR__ . '/admin/login.php';
+if (
+    $uriPath === '/admin'
+    || $uriPath === '/admin/'
+    || $uriPath === '/admin/index.php'
+    || $uriPath === '/admin/index.html'
+    || preg_match('#^/admin/[a-z0-9-]+/?$#i', $uriPath)
+) {
+    require __DIR__ . '/admin/index.php';
     exit;
 }
 
