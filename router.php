@@ -74,10 +74,20 @@ if ($uriPath === '/favicon.ico') {
     exit;
 }
 
-if ($uriPath === '/' || $uriPath === '/index.html') {
-    header('Cache-Control: no-cache, must-revalidate');
-    header('Content-Type: text/html; charset=utf-8');
-    readfile(__DIR__ . '/index.html');
+if ($uriPath === '/sitemap.xml') {
+    $_GET['doc'] = 'sitemap';
+    require __DIR__ . '/api/seo.php';
+    exit;
+}
+
+if ($uriPath === '/robots.txt') {
+    $_GET['doc'] = 'robots';
+    require __DIR__ . '/api/seo.php';
+    exit;
+}
+
+if ($uriPath === '/' || $uriPath === '/index.html' || $uriPath === '/index.php') {
+    require __DIR__ . '/index.php';
     exit;
 }
 

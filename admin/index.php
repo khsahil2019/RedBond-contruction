@@ -22,12 +22,13 @@ $favicon = current_site_favicon();
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="robots" content="noindex, nofollow">
   <title>Admin Dashboard | REDBOND Engineers &amp; Construction</title>
   <link id="admin-favicon" rel="icon" href="<?php echo htmlspecialchars($favicon['href'], ENT_QUOTES, 'UTF-8'); ?>" type="<?php echo htmlspecialchars($favicon['type'], ENT_QUOTES, 'UTF-8'); ?>">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&amp;family=Manrope:wght@400;500;600;700&amp;display=swap">
-  <link rel="stylesheet" href="/admin/admin.css">
+  <link rel="stylesheet" href="/admin/admin.css<?php echo htmlspecialchars(asset_version_suffix('admin/admin.css'), ENT_QUOTES, 'UTF-8'); ?>">
 </head>
 <body>
   <div class="admin-layout">
@@ -228,6 +229,6 @@ $favicon = current_site_favicon();
   <!-- Accessible Live Toast Notifications -->
   <div id="toast-stack" class="toast-stack" role="status" aria-live="polite" aria-atomic="true"></div>
 
-  <script src="/admin/admin.js" defer></script>
+  <script src="/admin/admin.js<?php echo htmlspecialchars(asset_version_suffix('admin/admin.js'), ENT_QUOTES, 'UTF-8'); ?>" defer></script>
 </body>
 </html>

@@ -720,6 +720,16 @@
     if (metaDesc && settings.meta_description) metaDesc.setAttribute('content', settings.meta_description);
     const metaKw = document.getElementById('meta-keywords');
     if (metaKw && settings.seo_keywords) metaKw.setAttribute('content', settings.seo_keywords);
+    const ogTitle = document.getElementById('og-title');
+    if (ogTitle && settings.website_title) ogTitle.setAttribute('content', settings.website_title);
+    const ogDesc = document.getElementById('og-description');
+    if (ogDesc && settings.meta_description) ogDesc.setAttribute('content', settings.meta_description);
+    const ogSite = document.getElementById('og-site-name');
+    if (ogSite && settings.legal_name) ogSite.setAttribute('content', settings.legal_name);
+    const twTitle = document.getElementById('twitter-title');
+    if (twTitle && settings.website_title) twTitle.setAttribute('content', settings.website_title);
+    const twDesc = document.getElementById('twitter-description');
+    if (twDesc && settings.meta_description) twDesc.setAttribute('content', settings.meta_description);
     const fav = document.getElementById('site-favicon');
     const appleIcon = document.getElementById('site-apple-icon');
     const rawFav = settings.favicon_url || settings.logo_image_url || 'assets/images/redbond-favicon.png';
@@ -902,6 +912,8 @@
     if (settings.office_address) {
       const uAddr = document.getElementById('utility-address');
       if (uAddr) uAddr.textContent = settings.office_address;
+      const covHq = document.getElementById('coverage-hq-address');
+      if (covHq) covHq.textContent = settings.office_address;
       const cAddrText = document.getElementById('contact-address-text');
       if (cAddrText) cAddrText.textContent = settings.office_address;
       const fAddrText = document.getElementById('footer-address-text');
@@ -1432,6 +1444,85 @@
       .join('');
   }
 
+  function updateClientStructuredData(payload) {
+    const scriptEl = document.getElementById('seo-structured-data');
+    if (!scriptEl || !payload) return;
+    try {
+      const settings = payload.settings || {};
+      const homepage = payload.homepage || {};
+      const services = Array.isArray(payload.services) ? payload.services : [];
+      const team = Array.isArray(payload.team) ? payload.team : [];
+      const origin = window.location.origin || 'https://redbondengineers.in';
+      const abs = (u, fb) => {
+        const s = String(u || fb || '').trim();
+        if (!s) return `${origin}/assets/images/hero-construction-pro.jpg`;
+        if (/^https?:\/\//i.test(s)) return s;
+        return `${origin}/${s.replace(/^\/+/, '')}`;
+      };
+      const heroAbs = abs(homepage.hero_image_url, 'assets/images/hero-construction-pro.jpg');
+      const ogImg = document.getElementById('og-image');
+      if (ogImg) ogImg.setAttribute('content', heroAbs);
+      const twImg = document.getElementById('twitter-image');
+      if (twImg) twImg.setAttribute('content', heroAbs);
+
+      const socialObj = settings.social_links || {};
+      const sameAs = Object.values(socialObj).filter((v) => typeof v === 'string' && /^https?:\/\//i.test(v));
+      const existing = JSON.parse(scriptEl.textContent || '{}');
+      const graph = Array.isArray(existing['@graph']) ? existing['@graph'] : [];
+      const org = graph.find((n) => Array.isArray(n['@type']) && n['@type'].includes('LocalBusiness'));
+      if (org) {
+        if (settings.legal_name) org.name = settings.legal_name;
+        if (settings.company_name) org.alternateName = settings.company_name;
+        if (settings.meta_description) org.description = settings.meta_description;
+        if (settings.phone) org.telephone = settings.phone;
+        if (settings.email) org.email = settings.email;
+        if (settings.office_address && org.address) org.address.streetAddress = settings.office_address;
+        org.image = heroAbs;
+        org.logo = abs(settings.logo_image_url, 'assets/images/redbond-favicon.png');
+        if (sameAs.length) org.sameAs = sameAs;
+        if (services.length) {
+          org.hasOfferCatalog = {
+            '@type': 'OfferCatalog',
+            name: 'Civil Construction & Engineering Divisions',
+            itemListElement: services.map((sv) => ({
+              '@type': 'Offer',
+              itemOffered: {
+                '@type': 'Service',
+                name: sv.title,
+                description: sv.short_description,
+                areaServed: ['Lucknow', 'Uttar Pradesh', 'Delhi NCR'],
+              },
+            })),
+          };
+        }
+        const founders = team.filter((m) => m.is_founder);
+        if (founders.length) {
+          org.founder = founders.map((m) => ({
+            '@type': 'Person',
+            name: m.name,
+            jobTitle: m.role_title || 'Director & Co-Founder',
+            description: m.qualification || 'Civil Engineer',
+          }));
+        }
+        scriptEl.textContent = JSON.stringify(existing);
+      }
+    } catch {
+      // Preserve existing SSR structured data if parsing fails
+    }
+  }
+
+  function bindCoverageQuickLinks() {
+    document.querySelectorAll('.coverage-tag-link[data-service-pick]').forEach((link) => {
+      link.addEventListener('click', () => {
+        const picked = link.getAttribute('data-service-pick');
+        if (serviceSelect && picked) {
+          const match = Array.from(serviceSelect.options).find((opt) => opt.value === picked);
+          if (match) serviceSelect.value = match.value;
+        }
+      });
+    });
+  }
+
   async function hydrateFromCms() {
     try {
       const res = await fetch('/api/public/site', { cache: 'no-store' });
@@ -1446,6 +1537,7 @@
       applyProjectsAndGallery(data.projects, data.galleryImages);
       applyTestimonials(data.testimonials);
       applySections(data.sections, data.testimonials);
+      updateClientStructuredData(data);
 
       observeReveals(document);
       document.documentElement.dataset.cmsLoaded = 'true';
@@ -1473,6 +1565,7 @@
 
   // Initial static setup + immediate CMS hydration
   bindExecutionTabs();
+  bindCoverageQuickLinks();
   syncGalleryFromDom();
   initScrollspy();
   observeReveals(document);

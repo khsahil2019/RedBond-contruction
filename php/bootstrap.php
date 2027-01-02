@@ -51,12 +51,25 @@ function start_app_session(): void
     session_start();
 }
 
-function send_security_headers(bool $isHtml = false): void
+function asset_version_suffix(string $relPath): string
+{
+    $full = REDBOND_ROOT . '/' . ltrim($relPath, '/');
+    $mtime = @filemtime($full);
+    return $mtime ? ('?v=' . $mtime) : '?v=20270102';
+}
+
+function send_security_headers(bool $isHtml = false, bool $noIndex = true): void
 {
     header('X-Content-Type-Options: nosniff');
     header('X-Frame-Options: SAMEORIGIN');
     header('Referrer-Policy: strict-origin-when-cross-origin');
     if ($isHtml) {
+        if ($noIndex) {
+            header('Cache-Control: no-store, no-cache, must-revalidate, max-age=0');
+            header('Pragma: no-cache');
+            header('X-LiteSpeed-Cache-Control: no-cache');
+            header('X-Robots-Tag: noindex, nofollow');
+        }
         header(
             "Content-Security-Policy: default-src 'self'; "
             . "script-src 'self'; "
@@ -73,7 +86,9 @@ function json_response(array $payload, int $status = 200): never
 {
     http_response_code($status);
     header('Content-Type: application/json; charset=utf-8');
-    header('Cache-Control: no-store, no-cache, must-revalidate');
+    header('Cache-Control: no-store, no-cache, must-revalidate, max-age=0');
+    header('X-LiteSpeed-Cache-Control: no-cache');
+    header('X-Robots-Tag: noindex, nofollow');
     echo json_encode($payload, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
     exit;
 }

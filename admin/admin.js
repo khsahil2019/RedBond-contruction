@@ -2946,18 +2946,36 @@
         </section>
 
         <section class="panel">
-          <div class="panel-header"><h2 class="panel-title">SEO, Social Links &amp; Theme Palette</h2></div>
+          <div class="panel-header"><h2 class="panel-title">SEO, Google Search Snippet, Social Links &amp; Theme Palette</h2></div>
           <div class="panel-body form-grid">
+            <div class="seo-serp-preview col-span-full" aria-label="Live Google Search Result Preview">
+              <div style="display:flex;align-items:center;justify-content:space-between;gap:0.5rem;flex-wrap:wrap;margin-bottom:0.25rem;">
+                <span class="badge badge-info">Live Google Search Preview</span>
+                <span id="seo-length-hint" class="field-hint mono">Title ${(st.website_title || '').length} chars &middot; Desc ${(st.meta_description || '').length} chars</span>
+              </div>
+              <div id="seo-serp-url" class="seo-serp-url">${esc(window.location.origin)}/</div>
+              <div id="seo-serp-title" class="seo-serp-title">${esc(st.website_title || 'REDBOND Engineers & Construction')}</div>
+              <div id="seo-serp-desc" class="seo-serp-desc">${esc(st.meta_description || '')}</div>
+              <div class="seo-tools-bar">
+                <span class="field-hint">SSR Schema (LocalBusiness + Services + FAQs) &amp; dynamic XML Sitemap active.</span>
+                <div style="display:flex;gap:0.45rem;flex-wrap:wrap;">
+                  <a href="/sitemap.xml" target="_blank" rel="noopener noreferrer" class="btn btn-secondary btn-sm">Open sitemap.xml</a>
+                  <a href="/robots.txt" target="_blank" rel="noopener noreferrer" class="btn btn-secondary btn-sm">Open robots.txt</a>
+                  <button type="button" id="copy-sitemap-btn" class="btn btn-dark btn-sm">Copy Sitemap URL</button>
+                </div>
+              </div>
+            </div>
+
             <div class="field col-span-full">
-              <label for="st-wtitle">Website Title (&lt;title&gt;)</label>
+              <label for="st-wtitle">Website Title (&lt;title&gt; — recommended 50–65 chars with Lucknow / Construction keywords)</label>
               <input id="st-wtitle" name="website_title" class="input" value="${esc(st.website_title)}">
             </div>
             <div class="field col-span-full">
-              <label for="st-mdesc">Meta Description</label>
+              <label for="st-mdesc">Meta Description (recommended 140–160 chars summarizing services &amp; areas)</label>
               <textarea id="st-mdesc" name="meta_description" class="textarea">${esc(st.meta_description)}</textarea>
             </div>
             <div class="field col-span-full">
-              <label for="st-kw">SEO Keywords</label>
+              <label for="st-kw">SEO Keywords (cities, localities, construction &amp; engineering services)</label>
               <input id="st-kw" name="seo_keywords" class="input" value="${esc(st.seo_keywords)}">
             </div>
             <div class="field">
@@ -3200,6 +3218,26 @@
       pdfInput.value = DEFAULT_PROFILE_PDF_URL;
       updatePdfLivePreview();
       await saveAllSettingsFromForm('Restored default REDBOND Company Profile PDF.');
+    });
+
+    const wTitleEl = document.getElementById('st-wtitle');
+    const mDescEl = document.getElementById('st-mdesc');
+    const serpTitle = document.getElementById('seo-serp-title');
+    const serpDesc = document.getElementById('seo-serp-desc');
+    const seoLenHint = document.getElementById('seo-length-hint');
+    function updateSeoSerpPreview() {
+      const tVal = (wTitleEl?.value || '').trim();
+      const dVal = (mDescEl?.value || '').trim();
+      if (serpTitle) serpTitle.textContent = tVal || 'REDBOND Engineers & Construction';
+      if (serpDesc) serpDesc.textContent = dVal || 'Enter a clear meta description for Google search snippets.';
+      if (seoLenHint) seoLenHint.textContent = `Title ${tVal.length} chars · Desc ${dVal.length} chars`;
+    }
+    wTitleEl?.addEventListener('input', updateSeoSerpPreview);
+    mDescEl?.addEventListener('input', updateSeoSerpPreview);
+    document.getElementById('copy-sitemap-btn')?.addEventListener('click', async () => {
+      const url = `${window.location.origin}/sitemap.xml`;
+      await navigator.clipboard?.writeText(url).catch(() => {});
+      toast(`Copied Sitemap URL for Google Search Console: ${url}`);
     });
 
     document.getElementById('reset-theme-btn').addEventListener('click', () => {
@@ -3486,7 +3524,8 @@
   function resolveRouteFromLocation() {
     const pathMatch = String(window.location.pathname || '').match(/^\/admin(?:\/([a-z0-9-]+))?\/?$/i);
     if (pathMatch && pathMatch[1]) {
-      return pathMatch[1].toLowerCase();
+      const seg = pathMatch[1].toLowerCase();
+      return seg === 'index' ? 'dashboard' : seg;
     }
     const hashView = String(window.location.hash || '').replace(/^#/, '').trim().toLowerCase();
     if (hashView) return hashView;
@@ -3550,7 +3589,7 @@
 
   async function boot() {
     try {
-      const res = await fetch('/api/auth/me', { credentials: 'same-origin' });
+      const res = await fetch('/api/auth/me', { credentials: 'same-origin', cache: 'no-store' });
       const data = await res.json();
       if (!data.authenticated || !data.user) {
         redirectToLogin();
@@ -3572,12 +3611,12 @@
         }
       });
 
-      document.querySelectorAll('.nav-item[data-view]').forEach((el) => {
-        el.addEventListener('click', (e) => {
-          if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return;
-          e.preventDefault();
-          navigateTo(el.getAttribute('data-view'));
-        });
+      document.querySelector('.sidebar-nav')?.addEventListener('click', (e) => {
+        const navEl = e.target.closest('.nav-item[data-view]');
+        if (!navEl) return;
+        if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return;
+        e.preventDefault();
+        navigateTo(navEl.getAttribute('data-view'));
       });
 
       window.addEventListener('popstate', () => {
@@ -3586,7 +3625,7 @@
 
       window.addEventListener('hashchange', () => {
         const hashView = String(window.location.hash || '').replace(/^#/, '').trim().toLowerCase();
-        if (hashView) {
+        if (hashView && VIEW_RENDERERS[hashView]) {
           navigateTo(hashView, { historyMode: 'replace' });
         }
       });

@@ -1,12 +1,19 @@
 Options -Indexes
-DirectoryIndex index.html index.php
+DirectoryIndex index.php index.html
 
 <IfModule mod_rewrite.c>
   RewriteEngine On
 
+  # Prevent LiteSpeed / proxy caches from caching dynamic Admin or API responses
+  RewriteRule ^(admin|api)(/|$) - [E=Cache-Control:no-cache]
+
   # Block direct HTTP access to internal server logic, DB schemas, storage & config
   RewriteRule ^(php|database|storage|logs)(/|$) - [F,L,NC]
   RewriteRule ^(config(\.example)?\.php|router\.php|\.htaccess|\.user\.ini|HOSTING-GUIDE\.md)$ - [F,L,NC]
+
+  # Dynamic SEO endpoints (served cleanly via api/seo.php)
+  RewriteRule ^sitemap\.xml$ api/seo.php?doc=sitemap [L,QSA]
+  RewriteRule ^robots\.txt$ api/seo.php?doc=robots [L,QSA]
 
   # Route root /favicon.ico to REDBOND emblem favicon
   RewriteRule ^favicon\.ico$ assets/favicon.ico [L]
