@@ -5,7 +5,8 @@
   const VIEW_TITLES = {
     dashboard: 'Dashboard Overview',
     homepage: 'Homepage Management',
-    about: 'About Us & Leadership',
+    about: 'About Us & Vision',
+    team: 'Team Members & Leadership',
     services: 'Services Management',
     projects: 'Projects & Portfolio Gallery',
     testimonials: 'Testimonials Management',
@@ -340,6 +341,14 @@
       imgEl.removeAttribute('src');
       markEl.hidden = false;
       if (settings.logo_text) markEl.textContent = settings.logo_text;
+    }
+
+    const favEl = document.getElementById('admin-favicon');
+    const favUrl = String(settings.favicon_url || logoUrl || '').trim();
+    if (favEl && favUrl) {
+      const base = toPreviewSrc(favUrl);
+      const stamp = settings.updated_at ? Date.parse(settings.updated_at) : Date.now();
+      favEl.setAttribute('href', `${base}${base.includes('?') ? '&' : '?'}v=${stamp}`);
     }
   }
 
@@ -1092,52 +1101,10 @@
 
       <section class="panel" ${state.aboutTab === 'team' ? '' : 'hidden'}>
         <div class="panel-header">
-          <h2 class="panel-title">Founders &amp; Team Members</h2>
+          <h2 class="panel-title">Founders &amp; Team Members (${data.team.length})</h2>
           <button type="button" id="add-team-btn" class="btn btn-primary">+ Add Team Member</button>
         </div>
-        <div class="table-wrap" tabindex="0">
-          <table class="data-table">
-            <thead>
-              <tr>
-                <th>Order</th>
-                <th>Photo</th>
-                <th>Name</th>
-                <th>Role / Qualification</th>
-                <th>Founder</th>
-                <th>Status</th>
-                <th>Actions</th>
-              </tr>
-            </thead>
-            <tbody>
-              ${
-                data.team.length
-                  ? data.team
-                      .map(
-                        (m) => `
-                      <tr>
-                        <td class="mono">${m.sort_order}</td>
-                        <td><img class="table-thumb" src="${esc(toPreviewSrc(m.photo_url))}" alt="${esc(m.name)}"></td>
-                        <td><strong>${esc(m.name)}</strong></td>
-                        <td>
-                          ${esc(m.role_title)}<br>
-                          <span class="field-hint">${esc(m.qualification)}</span>
-                        </td>
-                        <td>${m.is_founder ? '<span class="badge badge-copper">Founder</span>' : '<span class="badge badge-neutral">Team</span>'}</td>
-                        <td>${m.is_visible ? '<span class="badge badge-success">Visible</span>' : '<span class="badge badge-neutral">Hidden</span>'}</td>
-                        <td>
-                          <div class="table-actions">
-                            <button type="button" class="btn btn-secondary btn-sm" data-edit-team="${m.id}">Edit</button>
-                            <button type="button" class="btn btn-danger btn-sm" data-del-team="${m.id}">Delete</button>
-                          </div>
-                        </td>
-                      </tr>`
-                      )
-                      .join('')
-                  : '<tr><td colspan="7" class="empty-state">No team members added yet.</td></tr>'
-              }
-            </tbody>
-          </table>
-        </div>
+        ${buildTeamTableHtml(data.team)}
       </section>
     `;
 
@@ -1196,61 +1163,167 @@
       toast('About Us content updated.');
     });
 
-    document.getElementById('add-team-btn')?.addEventListener('click', () => openTeamModal(null));
-    mainEl.querySelectorAll('[data-edit-team]').forEach((btn) => {
+    wireTeamTableActions(mainEl, data.team || [], renderAbout);
+  }
+
+  function buildTeamTableHtml(team) {
+    return `
+      <div class="table-wrap" tabindex="0">
+        <table class="data-table">
+          <thead>
+            <tr>
+              <th>Order</th>
+              <th>Photo</th>
+              <th>Name</th>
+              <th>Role / Qualification</th>
+              <th>Placement</th>
+              <th>Status</th>
+              <th>Actions</th>
+            </tr>
+          </thead>
+          <tbody>
+            ${
+              team.length
+                ? team
+                    .map((m) => {
+                      const initials = esc(
+                        String(m.name || 'R')
+                          .trim()
+                          .split(/\s+/)
+                          .slice(0, 2)
+                          .map((p) => p[0] || '')
+                          .join('')
+                          .toUpperCase() || 'R'
+                      );
+                      const thumbHtml = m.photo_url
+                        ? `<img class="table-thumb" src="${esc(toPreviewSrc(m.photo_url))}" alt="${esc(m.name)}">`
+                        : `<span class="badge badge-neutral mono" style="padding:0.45rem 0.65rem;">${initials}</span>`;
+                      return `
+                    <tr>
+                      <td class="mono">${m.sort_order}</td>
+                      <td>${thumbHtml}</td>
+                      <td><strong>${esc(m.name)}</strong></td>
+                      <td>
+                        ${esc(m.role_title)}<br>
+                        <span class="field-hint">${esc(m.qualification)}</span>
+                      </td>
+                      <td>${m.is_founder ? '<span class="badge badge-copper">Directors Row</span>' : '<span class="badge badge-neutral">Engineering Team</span>'}</td>
+                      <td>${m.is_visible ? '<span class="badge badge-success">Visible</span>' : '<span class="badge badge-neutral">Hidden</span>'}</td>
+                      <td>
+                        <div class="table-actions">
+                          <button type="button" class="btn btn-secondary btn-sm" data-toggle-team="${m.id}">
+                            ${m.is_visible ? 'Hide' : 'Show'}
+                          </button>
+                          <button type="button" class="btn btn-secondary btn-sm" data-edit-team="${m.id}">Edit</button>
+                          <button type="button" class="btn btn-danger btn-sm" data-del-team="${m.id}">Delete</button>
+                        </div>
+                      </td>
+                    </tr>`;
+                    })
+                    .join('')
+                : '<tr><td colspan="7" class="empty-state">No team members added yet.</td></tr>'
+            }
+          </tbody>
+        </table>
+      </div>
+    `;
+  }
+
+  function wireTeamTableActions(container, team, onRefresh) {
+    container.querySelector('#add-team-btn')?.addEventListener('click', () => {
+      openTeamModal(null, team.length + 1, onRefresh);
+    });
+    container.querySelectorAll('[data-edit-team]').forEach((btn) => {
       btn.addEventListener('click', () => {
         const id = Number(btn.getAttribute('data-edit-team'));
-        openTeamModal(data.team.find((x) => x.id === id));
+        openTeamModal(team.find((x) => x.id === id), team.length + 1, onRefresh);
       });
     });
-    mainEl.querySelectorAll('[data-del-team]').forEach((btn) => {
+    container.querySelectorAll('[data-toggle-team]').forEach((btn) => {
+      btn.addEventListener('click', async () => {
+        const id = Number(btn.getAttribute('data-toggle-team'));
+        const item = team.find((x) => x.id === id);
+        if (!item) return;
+        await api(`/api/admin/team/${id}`, {
+          method: 'PUT',
+          body: { ...item, is_visible: !item.is_visible },
+        });
+        toast(`"${item.name}" is now ${item.is_visible ? 'hidden' : 'visible'}.`);
+        onRefresh();
+      });
+    });
+    container.querySelectorAll('[data-del-team]').forEach((btn) => {
       btn.addEventListener('click', async () => {
         const id = Number(btn.getAttribute('data-del-team'));
-        if (!(await confirmAction('Remove Team Member', 'Delete this team/founder entry?'))) return;
+        if (!(await confirmAction('Remove Team Member', 'Delete this team/director entry?'))) return;
         await api(`/api/admin/team/${id}`, { method: 'DELETE' });
         toast('Team member removed.');
-        renderAbout();
+        onRefresh();
       });
     });
   }
 
-  function openTeamModal(member) {
+  async function renderTeam() {
+    const data = await api('/api/admin/about');
+    const team = data.team || [];
+
+    mainEl.innerHTML = `
+      <div class="page-toolbar">
+        <p class="page-toolbar-desc">Add directors, civil engineers, site supervisors, and project staff. Changes publish immediately to Leadership &amp; Team on the website.</p>
+        <div class="page-toolbar-actions">
+          <button type="button" id="add-team-btn" class="btn btn-primary">+ Add Team Member</button>
+        </div>
+      </div>
+
+      <section class="panel">
+        <div class="panel-header">
+          <h2 class="panel-title">Directors &amp; Engineering Team (${team.length})</h2>
+        </div>
+        ${buildTeamTableHtml(team)}
+      </section>
+    `;
+
+    wireTeamTableActions(mainEl, team, renderTeam);
+  }
+
+  function openTeamModal(member, nextSortOrder = 5, onRefresh = renderAbout) {
     const isEdit = Boolean(member);
-    const body = openFormModal(isEdit ? `Edit ${member.name}` : 'Add Founder / Team Member');
+    const body = openFormModal(isEdit ? `Edit ${member.name}` : 'Add Director / Team Member');
+    const photoVal = member ? (member.photo_url || '') : '';
     body.innerHTML = `
       <form id="team-modal-form" class="form-grid">
         <div class="field">
           <label for="tm-name">Full Name *</label>
-          <input id="tm-name" name="name" class="input" required value="${esc(member?.name || '')}">
+          <input id="tm-name" name="name" class="input" required value="${esc(member?.name || '')}" placeholder="e.g. Mohd Tariq Khan">
         </div>
         <div class="field">
           <label for="tm-role">Role / Designation *</label>
-          <input id="tm-role" name="role_title" class="input" required value="${esc(member?.role_title || '')}">
+          <input id="tm-role" name="role_title" class="input" required value="${esc(member?.role_title || '')}" placeholder="e.g. Senior Site Engineer / Director">
         </div>
         <div class="field">
-          <label for="tm-qual">Qualification / Credentials</label>
-          <input id="tm-qual" name="qualification" class="input" value="${esc(member?.qualification || '')}">
+          <label for="tm-qual">Qualification / Experience</label>
+          <input id="tm-qual" name="qualification" class="input" value="${esc(member?.qualification || '')}" placeholder="e.g. Civil Engineer · B.Tech · 4+ Years">
         </div>
         <div class="field">
           <label for="tm-order">Sort Order</label>
-          <input id="tm-order" name="sort_order" type="number" class="input" value="${esc(member?.sort_order ?? 5)}">
+          <input id="tm-order" name="sort_order" type="number" class="input" value="${esc(member?.sort_order ?? nextSortOrder)}">
         </div>
         <div class="field col-span-full">
-          <label for="tm-photo">Portrait Photo</label>
+          <label for="tm-photo">Portrait Photo (optional — leave blank for initials badge)</label>
           <div class="image-field-row">
-            <img class="image-preview-thumb" data-preview-for="tm-photo" src="${esc(toPreviewSrc(member?.photo_url || 'assets/images/shadan-khan.jpg'))}" alt="Team preview">
-            <input id="tm-photo" name="photo_url" class="input" data-preview-source="true" value="${esc(member?.photo_url || 'assets/images/shadan-khan.jpg')}">
-            <button type="button" class="btn btn-secondary" data-pick-image="tm-photo" data-folder="team">Choose / Upload</button>
+            <img class="image-preview-thumb" data-preview-for="tm-photo" src="${esc(toPreviewSrc(photoVal))}" ${photoVal ? '' : 'hidden'} alt="Team preview">
+            <input id="tm-photo" name="photo_url" class="input" data-preview-source="true" value="${esc(photoVal)}" placeholder="Upload portrait or select from Media Library">
+            <button type="button" class="btn btn-secondary" data-pick-image="tm-photo" data-folder="team">Library</button>
           </div>
         </div>
         <div class="field col-span-full">
           <label for="tm-bio">Biography / Engineering Focus</label>
-          <textarea id="tm-bio" name="bio" class="textarea">${esc(member?.bio || '')}</textarea>
+          <textarea id="tm-bio" name="bio" class="textarea" placeholder="Site execution responsibilities, specializations, project experience...">${esc(member?.bio || '')}</textarea>
         </div>
         <div class="field">
           <label class="checkbox-row">
             <input type="checkbox" name="is_founder" ${member?.is_founder ? 'checked' : ''}>
-            <span>Leadership / Founder Highlight</span>
+            <span>Featured in Directors / Leadership Row (leave unchecked for Engineering Team roster)</span>
           </label>
         </div>
         <div class="field">
@@ -1280,7 +1353,7 @@
       else await api('/api/admin/team', { method: 'POST', body: payload });
       closeFormModal();
       toast(isEdit ? 'Team member updated.' : 'Team member added.');
-      renderAbout();
+      onRefresh();
     });
   }
 
@@ -2726,6 +2799,10 @@
                   <button type="button" id="quick-logo-library-btn" class="btn btn-secondary" ${canSave ? '' : 'disabled'}>Library</button>
                   <button type="button" id="quick-logo-clear-btn" class="btn btn-danger" ${canSave && st.logo_image_url ? '' : 'disabled'}>Remove Logo</button>
                 </div>
+                <label class="checkbox-row" style="margin-top:0.35rem;">
+                  <input type="checkbox" id="sync-logo-on-upload" checked>
+                  <span>Also use uploaded logo automatically as Browser Tab / Search Bar Icon (Favicon)</span>
+                </label>
               </div>
 
               <div class="form-grid-3" style="margin-top:0.25rem;">
@@ -2770,12 +2847,14 @@
               <input id="st-tag" name="tagline" class="input" value="${esc(st.tagline)}">
             </div>
             <div class="field col-span-full">
-              <label for="st-fav">Website Favicon (Browser Tab Icon — ICO, PNG, or SVG)</label>
+              <label for="st-fav">Browser Tab / Search Bar Icon (Favicon — PNG, SVG, ICO)</label>
               <div class="image-field-row">
                 <img class="image-preview-thumb is-contain" data-preview-for="st-fav" src="${esc(toPreviewSrc(st.favicon_url))}" ${st.favicon_url ? '' : 'hidden'} alt="Favicon preview">
                 <input id="st-fav" name="favicon_url" class="input" data-preview-source="true" value="${esc(st.favicon_url)}">
                 <button type="button" class="btn btn-secondary" data-pick-image="st-fav" data-folder="branding" ${canSave ? '' : 'disabled'}>Library</button>
+                <button type="button" id="sync-logo-to-favicon-btn" class="btn btn-dark" ${canSave && st.logo_image_url ? '' : 'disabled'}>Use Active Logo</button>
               </div>
+              <span class="field-hint">Replaces the icon shown beside your URL in Chrome/Safari search bar and browser tabs.</span>
             </div>
             <div class="field">
               <label for="st-hcta-txt">Header CTA Text</label>
@@ -2867,6 +2946,9 @@
     const logoShapeSel = document.getElementById('st-logo-shape');
     const logoHideChk = document.getElementById('st-logo-hide-text');
 
+    const favInput = document.getElementById('st-fav');
+    const favSyncBtn = document.getElementById('sync-logo-to-favicon-btn');
+
     function updateLogoLivePreview() {
       const url = logoInput.value.trim();
       const shortName = document.getElementById('st-cname').value.trim() || 'REDBOND';
@@ -2886,11 +2968,13 @@
         logoMarkPreview.hidden = true;
         logoSaveBadge.textContent = 'Custom Logo Active';
         if (canSave) logoClearBtn.disabled = false;
+        if (canSave && favSyncBtn) favSyncBtn.disabled = false;
       } else {
         logoImgPreview.hidden = true;
         logoMarkPreview.hidden = false;
         logoSaveBadge.textContent = 'Using Monogram';
         logoClearBtn.disabled = true;
+        if (favSyncBtn) favSyncBtn.disabled = true;
       }
       logoTextPreview.hidden = hideTxt;
     }
@@ -2936,8 +3020,12 @@
         const item = res.media?.[0];
         if (item) {
           logoInput.value = item.url_path;
+          if (document.getElementById('sync-logo-on-upload')?.checked && favInput) {
+            favInput.value = item.url_path;
+            favInput.dispatchEvent(new Event('input', { bubbles: true }));
+          }
           updateLogoLivePreview();
-          await saveAllSettingsFromForm('Logo uploaded and published live on website!');
+          await saveAllSettingsFromForm('Logo uploaded and published live on website & browser icon!');
         }
       } catch (err) {
         toast(err.message, 'error');
@@ -2948,11 +3036,23 @@
       }
     });
 
+    favSyncBtn?.addEventListener('click', async () => {
+      const url = logoInput.value.trim();
+      if (!url || !canSave || !favInput) return;
+      favInput.value = url;
+      favInput.dispatchEvent(new Event('input', { bubbles: true }));
+      await saveAllSettingsFromForm('Browser tab icon synced to active company logo!');
+    });
+
     document.getElementById('quick-logo-library-btn')?.addEventListener('click', () => {
       openMediaPicker({
         folder: 'branding',
         onSelect: async (mediaItem) => {
           logoInput.value = mediaItem.url_path;
+          if (document.getElementById('sync-logo-on-upload')?.checked && favInput) {
+            favInput.value = mediaItem.url_path;
+            favInput.dispatchEvent(new Event('input', { bubbles: true }));
+          }
           updateLogoLivePreview();
           if (canSave) await saveAllSettingsFromForm('Selected logo published live on website!');
         },
@@ -3214,6 +3314,7 @@
     dashboard: renderDashboard,
     homepage: renderHomepage,
     about: renderAbout,
+    team: renderTeam,
     services: renderServices,
     projects: renderProjects,
     testimonials: renderTestimonials,

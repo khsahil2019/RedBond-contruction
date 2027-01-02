@@ -417,6 +417,15 @@ if ($resource === 'about' && $param === null) {
 }
 
 if ($resource === 'team') {
+    if ($param === null && $method === 'GET') {
+        $team = normalize_rows(
+            db_fetch_all('SELECT * FROM team_members ORDER BY sort_order ASC, id ASC'),
+            ['is_founder', 'is_visible'],
+            ['id', 'sort_order']
+        );
+        json_response(['team' => $team]);
+    }
+
     if ($param === null && $method === 'POST') {
         $b = read_json_body();
         $name = clean_str($b['name'] ?? '', 140);
@@ -433,7 +442,7 @@ if ($resource === 'team') {
                 $roleTitle,
                 clean_str($b['qualification'] ?? '', 140),
                 clean_str($b['bio'] ?? '', 1200),
-                sanitize_url($b['photo_url'] ?? '', 'assets/images/shadan-khan.jpg'),
+                sanitize_url($b['photo_url'] ?? '', ''),
                 clean_bool($b['is_founder'] ?? false, false) ? 1 : 0,
                 clean_int($b['sort_order'] ?? 10, 10, 0, 1000),
                 clean_bool($b['is_visible'] ?? true, true) ? 1 : 0,
@@ -465,7 +474,7 @@ if ($resource === 'team') {
                 $roleTitle,
                 clean_str($b['qualification'] ?? '', 140),
                 clean_str($b['bio'] ?? '', 1200),
-                sanitize_url($b['photo_url'] ?? '', 'assets/images/shadan-khan.jpg'),
+                sanitize_url($b['photo_url'] ?? '', ''),
                 clean_bool($b['is_founder'] ?? false, false) ? 1 : 0,
                 clean_int($b['sort_order'] ?? 1, 1, 0, 1000),
                 clean_bool($b['is_visible'] ?? true, true) ? 1 : 0,
@@ -1259,7 +1268,7 @@ if ($resource === 'settings' && $param === null) {
                 clean_str($b['seo_keywords'] ?? '', 500),
                 clean_str($b['logo_text'] ?? 'R', 16),
                 sanitize_url($b['logo_image_url'] ?? '', ''),
-                sanitize_url($b['favicon_url'] ?? '', 'assets/favicon.ico'),
+                sanitize_url($b['favicon_url'] ?? '', 'assets/images/redbond-favicon.png'),
                 clean_str($b['phone'] ?? '', 40),
                 $waDigits,
                 clean_bool($b['whatsapp_enabled'] ?? true, true) ? 1 : 0,

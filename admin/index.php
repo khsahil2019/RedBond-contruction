@@ -6,13 +6,14 @@ if (!current_admin()) {
     header('Location: /admin/login', true, 302);
     exit;
 }
+$favicon = current_site_favicon();
 ?><!DOCTYPE html>
 <html lang="en">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Admin Dashboard | REDBOND Engineers &amp; Construction</title>
-  <link rel="icon" href="/assets/favicon.ico" type="image/x-icon">
+  <link id="admin-favicon" rel="icon" href="<?php echo htmlspecialchars($favicon['href'], ENT_QUOTES, 'UTF-8'); ?>" type="<?php echo htmlspecialchars($favicon['type'], ENT_QUOTES, 'UTF-8'); ?>">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&amp;family=Manrope:wght@400;500;600;700&amp;display=swap">
@@ -52,6 +53,10 @@ if (!current_admin()) {
         <button type="button" class="nav-item" data-view="about">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 20c0-4 3.6-7 8-7s8 3 8 7"/></svg>
           <span>About Us</span>
+        </button>
+        <button type="button" class="nav-item" data-view="team">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+          <span>Team Members</span>
         </button>
         <button type="button" class="nav-item" data-view="services">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 2 2 7l10 5 10-5-10-5z"/><path d="m2 17 10 5 10-5"/><path d="m2 12 10 5 10-5"/></svg>

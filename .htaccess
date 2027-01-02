@@ -8,6 +8,9 @@ DirectoryIndex index.html index.php
   RewriteRule ^(php|database|storage|logs)(/|$) - [F,L,NC]
   RewriteRule ^(config(\.example)?\.php|router\.php|HOSTING-GUIDE\.md)$ - [F,L,NC]
 
+  # Route root /favicon.ico to REDBOND emblem favicon
+  RewriteRule ^favicon\.ico$ assets/favicon.ico [L]
+
   # Clean Admin Routes
   RewriteRule ^admin/?$ admin/index.php [L]
   RewriteRule ^admin/login/?$ admin/login.php [L]

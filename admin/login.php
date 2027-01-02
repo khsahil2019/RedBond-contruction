@@ -6,13 +6,14 @@ if (current_admin()) {
     header('Location: /admin', true, 302);
     exit;
 }
+$favicon = current_site_favicon();
 ?><!DOCTYPE html>
 <html lang="en">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Admin Sign In | REDBOND Engineers &amp; Construction</title>
-  <link rel="icon" href="/assets/favicon.ico" type="image/x-icon">
+  <link id="admin-favicon" rel="icon" href="<?php echo htmlspecialchars($favicon['href'], ENT_QUOTES, 'UTF-8'); ?>" type="<?php echo htmlspecialchars($favicon['type'], ENT_QUOTES, 'UTF-8'); ?>">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&amp;family=Manrope:wght@400;500;600;700&amp;display=swap">

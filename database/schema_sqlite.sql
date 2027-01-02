@@ -40,7 +40,7 @@ CREATE TABLE IF NOT EXISTS website_settings (
   seo_keywords TEXT NOT NULL DEFAULT '',
   logo_text TEXT NOT NULL DEFAULT 'R',
   logo_image_url TEXT NOT NULL DEFAULT '',
-  favicon_url TEXT NOT NULL DEFAULT 'assets/favicon.ico',
+  favicon_url TEXT NOT NULL DEFAULT 'assets/images/redbond-favicon.png',
   phone TEXT NOT NULL DEFAULT '',
   whatsapp_number TEXT NOT NULL DEFAULT '',
   whatsapp_enabled INTEGER NOT NULL DEFAULT 1,

@@ -61,6 +61,13 @@ if (str_starts_with($uriPath, '/api/')) {
 $filePath = realpath(__DIR__ . $uriPath);
 $rootReal = realpath(__DIR__);
 
+if ($uriPath === '/favicon.ico') {
+    header('Cache-Control: no-cache, must-revalidate');
+    header('Content-Type: image/x-icon');
+    readfile(__DIR__ . '/assets/favicon.ico');
+    exit;
+}
+
 if ($uriPath === '/' || $uriPath === '/index.html') {
     header('Cache-Control: no-cache, must-revalidate');
     header('Content-Type: text/html; charset=utf-8');

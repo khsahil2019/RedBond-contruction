@@ -132,3 +132,46 @@ function normalize_rows(array $rows, array $boolCols = [], array $intCols = [], 
         $rows
     );
 }
+
+function favicon_mime_for_path(string $url): string
+{
+    $clean = strtolower((string) strtok($url, '?'));
+    if (str_ends_with($clean, '.png')) {
+        return 'image/png';
+    }
+    if (str_ends_with($clean, '.svg')) {
+        return 'image/svg+xml';
+    }
+    if (str_ends_with($clean, '.webp')) {
+        return 'image/webp';
+    }
+    if (str_ends_with($clean, '.jpg') || str_ends_with($clean, '.jpeg')) {
+        return 'image/jpeg';
+    }
+    return 'image/x-icon';
+}
+
+function current_site_favicon(): array
+{
+    $default = 'assets/images/redbond-favicon.png';
+    try {
+        if (function_exists('db_fetch_one')) {
+            $row = db_fetch_one('SELECT favicon_url, updated_at FROM website_settings WHERE id = 1');
+            $url = trim((string) ($row['favicon_url'] ?? ''));
+            if ($url !== '') {
+                $href = (str_starts_with($url, 'http://') || str_starts_with($url, 'https://') || str_starts_with($url, '/'))
+                    ? $url
+                    : ('/' . ltrim($url, '/'));
+                $ver = !empty($row['updated_at']) ? strtotime((string) $row['updated_at']) : false;
+                $sep = str_contains($href, '?') ? '&' : '?';
+                return [
+                    'href' => $ver ? ($href . $sep . 'v=' . $ver) : $href,
+                    'type' => favicon_mime_for_path($url),
+                ];
+            }
+        }
+    } catch (Throwable) {
+        // Fallback below
+    }
+    return ['href' => '/' . $default, 'type' => 'image/png'];
+}

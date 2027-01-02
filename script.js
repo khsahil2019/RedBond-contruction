@@ -721,7 +721,27 @@
     const metaKw = document.getElementById('meta-keywords');
     if (metaKw && settings.seo_keywords) metaKw.setAttribute('content', settings.seo_keywords);
     const fav = document.getElementById('site-favicon');
-    if (fav && settings.favicon_url) fav.setAttribute('href', safeUrl(settings.favicon_url, 'assets/favicon.ico'));
+    const appleIcon = document.getElementById('site-apple-icon');
+    const rawFav = settings.favicon_url || settings.logo_image_url || 'assets/images/redbond-favicon.png';
+    if (rawFav) {
+      const cleanFav = safeUrl(rawFav, 'assets/images/redbond-favicon.png');
+      const favVer = settings.updated_at ? Date.parse(settings.updated_at) : 0;
+      const favHref = favVer ? `${cleanFav}${cleanFav.includes('?') ? '&' : '?'}v=${favVer}` : cleanFav;
+      const cleanExt = cleanFav.split('?')[0].toLowerCase();
+      let favType = 'image/x-icon';
+      if (cleanExt.endsWith('.png')) favType = 'image/png';
+      else if (cleanExt.endsWith('.svg')) favType = 'image/svg+xml';
+      else if (cleanExt.endsWith('.webp')) favType = 'image/webp';
+      else if (cleanExt.endsWith('.jpg') || cleanExt.endsWith('.jpeg')) favType = 'image/jpeg';
+
+      if (fav) {
+        fav.setAttribute('href', favHref);
+        fav.setAttribute('type', favType);
+      }
+      if (appleIcon) {
+        appleIcon.setAttribute('href', favHref);
+      }
+    }
 
     // Brand identity & custom logo
     const logoImg = document.getElementById('brand-logo-img');
@@ -1151,20 +1171,44 @@
 
     if (Array.isArray(team) && team.length) {
       const teamGrid = document.getElementById('team-grid');
+      const staffBlock = document.getElementById('team-staff-block');
+      const staffGrid = document.getElementById('team-staff-grid');
+
+      const leaders = team.filter((m) => Boolean(m.is_founder));
+      const staff = team.filter((m) => !m.is_founder);
+      const featuredList = leaders.length ? leaders : team;
+
+      const buildPhotoHref = (m) => {
+        const raw = safeUrl(m.photo_url, '');
+        if (!raw) return '';
+        const ver = m.updated_at ? Date.parse(m.updated_at) : 0;
+        return ver ? `${raw}${raw.includes('?') ? '&' : '?'}v=${ver}` : raw;
+      };
+
+      const getInitials = (name) =>
+        String(name || 'R')
+          .trim()
+          .split(/\s+/)
+          .slice(0, 2)
+          .map((p) => p[0] || '')
+          .join('')
+          .toUpperCase() || 'R';
+
       if (teamGrid) {
-        teamGrid.innerHTML = team
+        teamGrid.innerHTML = featuredList
           .map((m) => {
-            const basePhoto = safeUrl(m.photo_url);
-            const ver = m.updated_at ? Date.parse(m.updated_at) : 0;
-            const photoSrc = ver ? `${basePhoto}${basePhoto.includes('?') ? '&' : '?'}v=${ver}` : basePhoto;
-            const roleText = m.role_title || 'Team Member';
+            const photoSrc = buildPhotoHref(m);
+            const roleText = m.role_title || 'Leadership';
             const qualHtml =
               m.qualification && m.qualification !== roleText
                 ? `<p class="team-qualification">${esc(m.qualification)}</p>`
                 : '';
+            const mediaHtml = photoSrc
+              ? `<img src="${esc(photoSrc)}" alt="${esc(m.name)}" loading="lazy" class="team-portrait">`
+              : `<div class="team-portrait-initials" aria-hidden="true">${esc(getInitials(m.name))}</div>`;
             return `
           <article class="team-card reveal">
-            <img src="${esc(photoSrc)}" alt="${esc(m.name)}" loading="lazy" class="team-portrait">
+            ${mediaHtml}
             <div class="team-info">
               <p class="team-role">${esc(roleText)}</p>
               <h3 class="team-name">${esc(m.name)}</h3>
@@ -1174,6 +1218,40 @@
           </article>`;
           })
           .join('');
+      }
+
+      if (staffBlock && staffGrid) {
+        if (leaders.length && staff.length) {
+          staffBlock.hidden = false;
+          staffGrid.innerHTML = staff
+            .map((m) => {
+              const photoSrc = buildPhotoHref(m);
+              const roleText = m.role_title || 'Civil Engineer';
+              const qualHtml =
+                m.qualification && m.qualification !== roleText
+                  ? `<p class="team-qualification">${esc(m.qualification)}</p>`
+                  : '';
+              const avatarHtml = photoSrc
+                ? `<img src="${esc(photoSrc)}" alt="${esc(m.name)}" loading="lazy" class="team-roster-avatar">`
+                : `<div class="team-roster-initials" aria-hidden="true">${esc(getInitials(m.name))}</div>`;
+              return `
+            <article class="team-roster-card reveal">
+              <div class="team-roster-head">
+                ${avatarHtml}
+                <div>
+                  <p class="team-role">${esc(roleText)}</p>
+                  <h3 class="team-roster-name">${esc(m.name)}</h3>
+                  ${qualHtml}
+                </div>
+              </div>
+              ${m.bio ? `<p class="team-bio">${esc(m.bio)}</p>` : ''}
+            </article>`;
+            })
+            .join('');
+        } else {
+          staffBlock.hidden = true;
+          staffGrid.innerHTML = '';
+        }
       }
     }
   }
